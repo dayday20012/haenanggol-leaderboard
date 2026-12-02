@@ -120,7 +120,7 @@ const chips = document.getElementById('chips');
 const kpis = document.getElementById('kpis');
 [[ev.rounds + '회', '누적 라운드'], [ev.players + '명', '참가 인원'], [ev.hio + '회', '홀인원'], [best ? sg(best.raw) : '–', '최저 원스코어 · ' + (best ? best.nick + ' (' + best.course + ')' : '')]]
   .forEach(([v, l]) => { const k = el('div', 'kpi'); k.append(el('b', '', v), el('span', '', l)); kpis.append(k); });
-document.getElementById('foot').textContent = `데이터: 골프존 대회 페이지(대회번호 ${ev.wtm_code})의 코스별 랭킹·스코어카드·기록 · 기준 ${ev.updated} · 선수별로 코스마다 베스트 라운드 1개만 반영됩니다. 매일 08·14·21시 갱신.`;
+document.getElementById('foot').textContent = `데이터: 골프존 대회 페이지(대회번호 ${ev.wtm_code})의 코스별 랭킹·스코어카드·기록 · 기준 ${ev.updated} · 선수별로 코스마다 베스트 라운드 1개만 반영됩니다. 매일 08·14·18·22시 갱신.`;
 
 function rank() {
   const tb = document.getElementById('rankBody');
