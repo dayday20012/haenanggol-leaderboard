@@ -3,10 +3,10 @@
 <style>
 /* VOICE work: 동호회 대회 리더보드
    IDEA 클럽하우스 스코어보드: 짙은 그린 보드에 흰 글씨, 언더파는 초록·오버파는 빨강
-   PICTURE 코스별 순위표가 첫 화면의 주인공, 아래 산점도·홀 난이도 차트
+   PICTURE 코스별 순위표가 첫 화면의 주인공, 아래 홀 난이도 차트
    COLOUR 그린 #0f5132 계열 바탕 밴드, 형광 연두 #c8f169 강조, 빨강 오버파
    TYPE Noto Sans KR 800 + Noto Sans KR
-   LAYOUT 상단 그린 밴드(제목·요약·KPI) → 순위표 → 합산 → 2열 분석 → 홀 → 기록 */
+   LAYOUT 상단 그린 밴드(제목·요약·KPI) → 순위표 → 합산 → 홀 → 기록 */
 :root{color-scheme:light dark;--bg:light-dark(#f6f8f5,#0b1510);--ink:light-dark(#0d1a12,#e8f1ea);--mut:light-dark(#5b6b60,#93a69a);--panel:light-dark(#fff,#13221a);--line:light-dark(#dfe6e0,#24382c);--g:light-dark(#16794a,#5fd08f);--r:light-dark(#c2361f,#ff7a63);--band:#0f3d26;--lime:#c8f169}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -47,21 +47,15 @@ td.fin{font-weight:800}
 .holes .h{color:var(--mut);background:none}
 .holes .b{background:var(--g);color:#fff}.holes .e{background:#0b4d2c;color:#fff}.holes .bo{background:color-mix(in srgb,var(--r) 25%,transparent)}
 section{margin-bottom:34px}
-.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px}
-.bar{display:grid;grid-template-columns:6.5em minmax(0,1fr) 3.2em;align-items:center;gap:8px;margin:12px 0;font-size:14px}
-.bar i{display:block;height:14px;border-radius:3px}
-.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
 .fig{position:relative}
 .fig svg{display:block;width:100%}
 .fig text{font-size:12px;fill:var(--mut);paint-order:stroke;stroke:var(--panel);stroke-width:3px}
-.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.15);border-radius:6px;padding:6px 9px;font-size:13px;white-space:nowrap}
 .recs{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px}
 .recs h3{font-size:16px;margin:0}
 .recs ol{list-style:none;margin:8px 0 0;padding:0}
 .recs li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
 .recs li small{color:var(--mut)}
 .note{font-size:13px;color:var(--mut);max-width:80ch}
-@media(max-width:720px){.two{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.kpi b{font-size:26px}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;800&display=swap">
@@ -86,14 +80,6 @@ section{margin-bottom:34px}
 <h2>합산 예상 순위</h2>
 <p class="sub">공식 합산 랭킹은 세 코스를 모두 쳐야 집계됩니다. 아래는 코스별 최종 성적을 더한 참고용 값이며, 친 코스가 많은 순으로 정렬했습니다.</p>
 <div class="card scroll"><table><thead><tr><th>#</th><th class="l">닉네임</th><th>A</th><th>B</th><th>C</th><th>코스 수</th><th>합계</th></tr></thead><tbody id="combBody"></tbody></table></div>
-</section>
-<section id="drivers">
-<h2>스코어를 가르는 건 거리보다 퍼트와 GIR</h2>
-<p class="sub">베스트 라운드 원스코어와의 상관계수 r · 원스코어 +40 이상 극단값 제외</p>
-<div class="two">
-<div class="card" id="corr"></div>
-<div class="card"><div class="sub">GIR(%)과 원스코어 · 점 하나가 한 라운드</div><div class="fig" id="scatter"></div></div>
-</div>
 </section>
 <section id="holesec">
 <h2>홀별 난이도</h2>
@@ -172,36 +158,7 @@ document.getElementById('combBody').replaceChildren(...comb.map((p, i) => {
   return tr;
 }));
 
-const rr = R.filter((r) => +r.outlier !== 1);
-const pc = (k) => { const x = rr.map((r) => +r[k]), y = rr.map((r) => +r.raw); const mx = d3.mean(x), my = d3.mean(y); return d3.sum(x, (v, i) => (v - mx) * (y[i] - my)) / Math.sqrt(d3.sum(x, (v) => (v - mx) ** 2) * d3.sum(y, (v) => (v - my) ** 2)); };
-const corr = document.getElementById('corr');
-[['평균 퍼트', 'putt'], ['GIR', 'gir'], ['페어웨이', 'fw'], ['평균비거리', 'avgD']].forEach(([l, k]) => {
-  const r = rr.length > 2 ? pc(k) : 0;
-  const row = el('div', 'bar'), w = el('div'), i = el('i');
-  i.style.width = Math.abs(r) * 100 + '%'; i.style.background = Math.abs(r) >= 0.6 ? 'var(--g)' : 'color-mix(in srgb,var(--mut) 45%,transparent)';
-  w.append(i); row.append(el('span', '', l), w, el('em', '', (r > 0 ? '+' : '') + r.toFixed(2))); corr.append(row);
-});
-corr.append(el('p', 'note', '퍼트는 양수(많을수록 스코어가 나빠짐), GIR·페어웨이는 음수(높을수록 좋아짐)입니다. 1에 가까울수록 관계가 강합니다.'));
 
-const col = { A: 'var(--g)', B: '#2f6fd6', C: '#d08a1c' };
-function scatter() {
-  const box = document.getElementById('scatter');
-  const W = box.clientWidth || 400, Ht = 300, mg = { l: 40, r: 28, t: 26, b: 30 };
-  const x = d3.scaleLinear().domain([0, 100]).range([mg.l, W - mg.r]);
-  const y = d3.scaleLinear().domain(d3.extent(rr, (r) => +r.raw)).nice().range([mg.t, Ht - mg.b]);
-  box.replaceChildren();
-  const svg = d3.select(box).append('svg').attr('viewBox', `0 0 ${W} ${Ht}`).attr('height', Ht).attr('role', 'img').attr('aria-label', 'GIR과 원스코어 산점도');
-  svg.append('g').attr('transform', `translate(0,${Ht - mg.b})`).call(d3.axisBottom(x).ticks(W < 420 ? 4 : 6).tickFormat((v) => v + '%')).call((g) => g.selectAll('.domain,line').attr('stroke', 'var(--line)'));
-  svg.append('g').attr('transform', `translate(${mg.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(sg)).call((g) => g.select('.domain').remove()).call((g) => g.selectAll('line').attr('x2', W - mg.l - mg.r).attr('stroke', 'var(--line)'));
-  const tip = d3.select(box).append('div').attr('class', 'tip').style('display', 'none');
-  svg.append('g').selectAll('circle').data(rr).join('circle').attr('cx', (r) => x(+r.gir)).attr('cy', (r) => y(+r.raw)).attr('r', 6)
-    .style('fill', (r) => col[r.course]).style('fill-opacity', .85).style('stroke', 'var(--panel)')
-    .on('pointerenter', (e, r) => tip.style('display', null).text(`${r.nick} · ${r.course}코스 · GIR ${r.gir}% · ${sg(r.raw)}`))
-    .on('pointermove', (e) => { const [px, py] = d3.pointer(e, box); tip.style('left', Math.max(0, Math.min(px + 10, W - 200)) + 'px').style('top', (py - 36) + 'px'); })
-    .on('pointerleave', () => tip.style('display', 'none'));
-  const lg = svg.append('g').attr('transform', `translate(${mg.l + 8},10)`);
-  ['A', 'B', 'C'].forEach((c, i) => { lg.append('circle').attr('cx', i * 40).attr('r', 5).style('fill', col[c]); lg.append('text').attr('x', i * 40 + 8).attr('y', 4).text(c); });
-}
 
 const havg = d3.flatRollup(H, (v) => ({ par: +v[0].par, avg: d3.mean(v, (d) => +d.score) }), (d) => d.course, (d) => +d.hole).map(([c, h, o]) => ({ course: c, hole: h, ...o }));
 function holes() {
@@ -242,8 +199,8 @@ document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () 
   document.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', String(x === t)));
   rank(); holes();
 }));
-rank(); scatter(); holes();
-const ro = new ResizeObserver(() => { scatter(); holes(); });
-ro.observe(document.getElementById('scatter'));
+rank(); holes();
+const ro = new ResizeObserver(() => holes());
+ro.observe(document.getElementById('holeFig'));
 }
 </script>
