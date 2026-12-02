@@ -223,7 +223,7 @@ function holes() {
     const cx = x(r.hole) + x.bandwidth() / 2;
     svg.append('text').attr('x', cx).attr('y', Ht - mg.b + 15).attr('text-anchor', 'middle').text(r.hole);
     svg.append('text').attr('x', cx).attr('y', Ht - mg.b + 29).attr('text-anchor', 'middle').style('font-size', '10px').text('P' + r.par);
-    if (W >= 520) svg.append('text').attr('x', cx).attr('y', r.avg <= 0 ? y(r.avg) + 13 : y(r.avg) - 4).attr('text-anchor', 'middle').style('font-size', '10px').text((r.avg > 0 ? '+' : '') + r.avg.toFixed(1));
+    if (W >= 520) svg.append('text').attr('x', cx).attr('y', r.avg <= 0 ? y(0) - 4 : y(r.avg) - 4).attr('text-anchor', 'middle').style('font-size', '10px').text((r.avg > 0 ? '+' : '') + r.avg.toFixed(1));
   });
 }
 
