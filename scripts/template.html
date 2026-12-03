@@ -64,6 +64,46 @@ section{margin-bottom:34px}
 .chg .row{display:flex;gap:8px;align-items:baseline;margin-top:6px;flex-wrap:wrap}
 .chg .row>span:first-child{font-size:13px;color:#b7cfbf;min-width:5.5em}
 .chg .up{color:var(--lime)}.chg .dn{color:#ff9b87}.chg .nw{color:#ffd166}
+.mtabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin:-6px 0 22px}
+.mtab{font:inherit;font-size:16px;font-weight:800;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:10px 18px;color:var(--mut);cursor:pointer;min-height:44px}
+.mtab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--g)}
+.mtab:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.smgrid{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:820px){.smgrid{grid-template-columns:1fr}}
+.smhead{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.smhead b{font-size:18px}
+.smholes{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin:8px 0}
+.smholes button{font:inherit;font-size:13px;font-weight:600;min-height:32px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;cursor:pointer;font-variant-numeric:tabular-nums}
+.smholes button[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff}
+.mapbox{position:relative;width:100%;aspect-ratio:351/541;background:#e9eee6;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#smCv{display:block;width:100%;height:100%}
+#smShots{position:absolute;left:8px;top:8px;display:flex;flex-direction:column;gap:4px}
+#smShots button{font:inherit;font-size:12px;font-weight:700;min-width:40px;height:28px;border:1px solid #111;background:rgba(255,255,255,.92);color:#111;border-radius:6px;cursor:pointer;font-variant-numeric:tabular-nums}
+#smShots button[aria-pressed=true]{background:#111;color:#fff}
+#smPlay{position:absolute;right:8px;bottom:8px;width:44px;height:40px;border:1px solid #111;border-radius:8px;background:#111;color:#fff;font-size:17px;cursor:pointer}
+.smmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#333;font-size:14px;pointer-events:none}
+.smmsg:empty{display:none}
+.smlegend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;font-size:12px;color:var(--mut)}
+.smlegend i{display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid #111;margin-right:4px;vertical-align:-1px}
+.smpick-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.smpick-h h3{margin:0;font-size:16px}.smpick-h small{color:var(--mut);font-weight:400}
+.lnk{font:inherit;font-size:13px;background:none;border:0;color:var(--g);cursor:pointer;padding:4px 2px;text-decoration:underline}
+.smfind{width:100%;font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin:10px 0 8px}
+.smpick{display:flex;flex-wrap:wrap;gap:6px;max-height:260px;overflow:auto}
+.smpick label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px 4px 6px;font-size:13px;cursor:pointer;user-select:none;min-height:32px}
+.smpick label.on{border-color:var(--ink)}
+.smpick input{margin:0;accent-color:var(--g)}
+.smpick .sw{width:10px;height:10px;border-radius:50%;flex:none}
+.smpick small{color:var(--mut)}
+.smstats{margin-top:12px}
+.smstats h3{margin:0 0 10px;font-size:16px}
+.smkp{display:grid;grid-template-columns:repeat(auto-fit,minmax(7em,1fr));gap:8px;margin-bottom:12px}
+.smkp div{background:var(--bg);border-radius:8px;padding:8px 10px;font-size:12px;color:var(--mut)}
+.smkp b{display:block;font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
+.smbar{display:flex;height:24px;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.smbar span{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;overflow:hidden;white-space:nowrap}
+.smrows{margin-top:10px;font-size:13px}
+.smrows table td,.smrows table th{padding:5px 4px}
 button.nb{font:inherit;font-size:13px;border:1px solid var(--g);background:none;color:var(--g);border-radius:999px;padding:3px 10px;cursor:pointer;min-height:30px}
 button.nb:hover{background:var(--g);color:#fff}
 #vm{position:fixed;inset:0;background:#000;color:#fff;display:none;flex-direction:column;z-index:20;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
@@ -93,6 +133,38 @@ button.nb:hover{background:var(--g);color:#fff}
 <div class="kpis" id="kpis"></div>
 </div></header>
 <main class="band"><div class="wrap">
+<div class="mtabs" role="tablist" aria-label="화면 선택">
+<button class="mtab" role="tab" data-v="board" aria-selected="true">현황판</button>
+<button class="mtab" role="tab" data-v="shot" aria-selected="false">샷맵</button>
+</div>
+<div id="v-shot" hidden>
+<section>
+<h2>샷맵</h2>
+<p class="sub">선수별 베스트 라운드의 샷 위치를 홀맵 위에 그립니다 · 선수를 골라 비교할 수 있습니다 · 위치는 골프존 좌표를 홀맵에 맞춘 근사치입니다</p>
+<div class="tabs" role="tablist" aria-label="샷맵 코스 선택" id="smCourse">
+<button class="tab" role="tab" data-c="A" aria-selected="true">A 해내다</button>
+<button class="tab" role="tab" data-c="B" aria-selected="false">B 로드힐스</button>
+<button class="tab" role="tab" data-c="C" aria-selected="false">C 마이다스밸리</button>
+</div>
+<div class="smgrid">
+<div>
+<div class="smhead"><b id="smTitle">1번 홀</b><span id="smInfo" class="sub"></span></div>
+<div class="smholes" id="smHoles"></div>
+<div class="mapbox"><canvas id="smCv"></canvas><div id="smShots"></div><button id="smPlay" aria-label="다음 샷 재생">▶</button><div id="smMsg" class="smmsg">불러오는 중…</div></div>
+<div class="smlegend" id="smLegend"></div>
+</div>
+<div>
+<div class="card">
+<div class="smpick-h"><h3>선수 선택 <small id="smCount"></small></h3><span><button class="lnk" id="smAll">전체</button> · <button class="lnk" id="smNone">해제</button></span></div>
+<input id="smFind" class="smfind" type="search" placeholder="닉네임 검색" aria-label="닉네임 검색">
+<div class="smpick" id="smPick"></div>
+</div>
+<div class="card smstats" id="smStats"></div>
+</div>
+</div>
+</section>
+</div>
+<div id="v-board">
 <section id="ranking">
 <h2>코스별 순위</h2>
 <p class="sub">베스트 라운드 기준 · 최종 = 원스코어 + 보정(등급·시스템·성별) · 행을 누르면 홀별 스코어 · ▶ 버튼은 나스모 연속 재생</p>
@@ -117,6 +189,7 @@ button.nb:hover{background:var(--g);color:#fff}
 <h2>기록</h2>
 <div class="recs" id="recs"></div>
 </section>
+</div>
 <p class="note" id="foot"></p>
 </div></main>
 <div id="vm" role="dialog" aria-modal="true" aria-labelledby="vname">
@@ -371,6 +444,190 @@ document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () 
   document.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', String(x === t)));
   rank(); holes();
 }));
+/* ---------- 화면 탭: 현황판 / 샷맵 ---------- */
+document.querySelectorAll('.mtab').forEach((t) => t.addEventListener('click', () => {
+  document.querySelectorAll('.mtab').forEach((x) => x.setAttribute('aria-selected', String(x === t)));
+  const shot = t.dataset.v === 'shot';
+  document.getElementById('v-board').hidden = shot; document.getElementById('v-shot').hidden = !shot;
+  try { history.replaceState(null, '', shot ? '#shot' : '#'); } catch (e) {}
+  if (shot) SM.open(); else holes();
+}));
+
+/* ---------- 샷맵 ---------- */
+const SM = (() => {
+  const IMGB = 'https://i.gzcdn.net';
+  // 골프존 홀맵(351×541 기준)은 티를 아래 가운데, 그린을 위 가운데에 두고 그림 → 티·핀 두 점으로 좌표를 맞춤
+  const TEE_PX = [171, 454.6], PIN_PX = [171, 68];
+  const CAT = { fw: ['#a6ea3c', '페어웨이·그린'], rough: ['#1d6b2b', '러프'], bunker: ['#ffd400', '벙커'], ob: ['#ffffff', 'OB'], pen: ['#e53935', '페널티'], etc: ['#9e9e9e', '기타'] };
+  const catOf = (g) => { g = String(g || ''); if (/OB/i.test(g)) return 'ob'; if (/패널티|페널티|해저드|드롭|드랍/.test(g)) return 'pen'; if (/벙커/.test(g)) return 'bunker'; if (/러프/.test(g)) return 'rough'; if (/페어웨이|그린|홀인|컨시드|더블파|에이프런/.test(g)) return 'fw'; return 'etc'; };
+  const onGreen = (g) => /^(그린|컨시드|홀인|더블파)$/.test(g);
+  const PAL = ['#2563eb', '#e11d48', '#f59e0b', '#7c3aed', '#0891b2', '#db2777', '#65a30d', '#ea580c', '#0f766e', '#9333ea', '#b45309', '#475569'];
+  const DUR = 1300;
+  let data = null, loading = null, c = 'A', hole = 1, k = 0, sel = new Set(), touched = false, img = null, paths = [], anim = 0, find = '';
+  const cv = document.getElementById('smCv'), ctx = cv.getContext('2d');
+  const $s = (id) => document.getElementById(id);
+  const imgs = {};
+  const loadImg = (src) => imgs[src] || (imgs[src] = new Promise((r) => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = IMGB + src; }));
+
+  // 월드 좌표(X, -Y) → 홀맵 좌표: 복소수 닮음변환 z = a·w + b
+  function xf(T, P) {
+    const wt = [T[0], -T[1]], wp = [P[0], -P[1]], dw = [wp[0] - wt[0], wp[1] - wt[1]], dz = [PIN_PX[0] - TEE_PX[0], PIN_PX[1] - TEE_PX[1]];
+    const n = dw[0] * dw[0] + dw[1] * dw[1] || 1, a = [(dz[0] * dw[0] + dz[1] * dw[1]) / n, (dz[1] * dw[0] - dz[0] * dw[1]) / n];
+    const b = [TEE_PX[0] - (a[0] * wt[0] - a[1] * wt[1]), TEE_PX[1] - (a[0] * wt[1] + a[1] * wt[0])];
+    return (X, Y) => { const w = [X, -Y]; return [a[0] * w[0] - a[1] * w[1] + b[0], a[0] * w[1] + a[1] * w[0] + b[1]]; };
+  }
+  const players = () => Object.keys(data.rounds).filter((key) => key.startsWith(c + '|')).map((key) => key.slice(2))
+    .sort((x, y) => { const rx = R.find((r) => r.course === c && r.nick === x), ry = R.find((r) => r.course === c && r.nick === y); return (rx ? +rx.rank : 999) - (ry ? +ry.rank : 999); });
+  const colorOf = (nick) => PAL[players().indexOf(nick) % PAL.length];
+  const holeMeta = () => data.holes[c + '|' + hole];
+  const maxK = () => Math.max(...paths.map((p) => p.pts.length - 1), 0);
+
+  function build() {
+    const m = holeMeta(); paths = [];
+    if (!m) return;
+    const f = xf(m.T, m.P);
+    for (const nick of players()) {
+      if (!sel.has(nick)) continue;
+      const L = (data.rounds[c + '|' + nick] || {})[hole]; if (!L) continue;
+      const pts = [{ px: f(L[0][0], L[0][1]), g: '티' }];
+      L.slice(1).forEach((s, i) => { const px = f(s[2], s[3]), a = pts[i]; const putt = onGreen(a.g); pts.push({ px, g: s[0], d: s[1], cat: catOf(s[0]), lift: putt ? 0 : Math.min(60, Math.hypot(px[0] - a.px[0], px[1] - a.px[1]) * (s[1] < 30 ? .12 : .22)) }); });
+      paths.push({ nick, col: colorOf(nick), pts });
+    }
+  }
+  function size() { const r = cv.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1); cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); }
+  function seg(a, b, col, w, al) { ctx.globalAlpha = al; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = w + 1.8; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.globalAlpha = 1; }
+  function dot(p, col, r, al = 1, sq) { ctx.globalAlpha = al; ctx.fillStyle = col; ctx.strokeStyle = '#111'; ctx.lineWidth = 1.1; ctx.beginPath(); if (sq) ctx.rect(p[0] - r, p[1] - r, 2 * r, 2 * r); else ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1; }
+  // 선수 10명 이하면 선은 선수 색, 점은 낙하 위치 색 · 그보다 많으면 둘 다 위치 색
+  const lineCol = (p, s) => (paths.length <= PAL.length ? p.col : CAT[s.cat][0]);
+  function draw(prog) {
+    const W = cv.width, H = cv.height, s = W / 351;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+    if (img) ctx.drawImage(img, 0, 0, W, H);
+    ctx.setTransform(s, 0, 0, s, 0, 0);
+    const few = paths.length <= PAL.length;
+    for (const p of paths) {
+      const n = Math.min(k, p.pts.length - 1);
+      dot(p.pts[0].px, few ? p.col : '#fff', 2.6, k ? .5 : 1, true);
+      for (let i = 1; i <= n; i++) {
+        const cur = i === k, a = p.pts[i - 1].px, b = p.pts[i];
+        if (cur && prog != null) {
+          const t = prog, e = 1 - Math.pow(1 - t, 1.6), g = [a[0] + (b.px[0] - a[0]) * e, a[1] + (b.px[1] - a[1]) * e], h = b.lift * Math.sin(Math.PI * t);
+          seg(a, g, lineCol(p, b), 1.8, 1);
+          ctx.globalAlpha = .35; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(g[0], g[1], 2.2, 1.3, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+          dot([g[0], g[1] - h], '#fff', 2.3 + h * .04);
+        } else {
+          seg(a, b.px, lineCol(p, b), cur ? 1.8 : 1.3, cur ? 1 : .35);
+          dot(b.px, CAT[b.cat][0], cur ? 3.3 : 2.4, cur ? 1 : .45);
+        }
+      }
+    }
+    if (prog == null && k && few) {   // 이름표: 지금 샷 위치 옆에
+      ctx.font = '600 9px "Noto Sans KR",sans-serif'; ctx.textBaseline = 'middle';
+      for (const p of paths) { if (p.pts.length - 1 < k) continue; const q = p.pts[k].px; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(p.nick, q[0] + 5, q[1]); ctx.fillStyle = p.col; ctx.fillText(p.nick, q[0] + 5, q[1]); }
+    }
+  }
+  function ui() {
+    const mk = maxK();
+    $s('smShots').replaceChildren(...['TEE', ...Array.from({ length: mk }, (_, i) => String(i + 1))].map((t, i) => {
+      const b = el('button', '', t); b.dataset.k = i; b.setAttribute('aria-pressed', String(i === k)); b.setAttribute('aria-label', i ? i + '번째 샷' : '티박스'); return b;
+    }));
+    $s('smPlay').textContent = k >= mk ? '↺' : '▶';
+  }
+  function playTo(nk) {
+    cancelAnimationFrame(anim); anim = 0;
+    k = nk; ui();
+    if (!nk || matchMedia('(prefers-reduced-motion: reduce)').matches) { draw(); return; }
+    const t0 = performance.now();
+    const step = () => { const p = Math.min(1, (performance.now() - t0) / DUR); draw(p < 1 ? p : null); if (p < 1) anim = requestAnimationFrame(step); else anim = 0; };
+    anim = requestAnimationFrame(step);
+  }
+  function stats() {
+    const box = $s('smStats'), m = holeMeta();
+    if (!m || !paths.length) { box.replaceChildren(el('p', 'sub', paths.length ? '' : '선수를 한 명 이상 고르세요.')); return; }
+    const par = +m.par, n = paths.length;
+    const tee = paths.map((p) => p.pts[1]).filter(Boolean);
+    const tc = { fw: 0, rough: 0, bunker: 0, bad: 0 };
+    tee.forEach((t) => { tc[t.cat === 'fw' ? 'fw' : t.cat === 'bunker' ? 'bunker' : t.cat === 'ob' || t.cat === 'pen' ? 'bad' : 'rough']++; });
+    const rows = paths.map((p) => {
+      const sc = H.find((x) => x.course === c && x.nick === p.nick && +x.hole === hole);
+      const gi = p.pts.findIndex((s, i) => i > 0 && onGreen(s.g));
+      const putts = p.pts.filter((s, i) => i > 0 && onGreen(p.pts[i - 1].g)).length;
+      return { p, score: sc ? +sc.score : null, tee: p.pts[1], gir: gi > 0 && gi <= par - 2, putts };
+    });
+    const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
+    const sc = rows.map((r) => r.score).filter((v) => v !== null);
+    const td = par >= 4 ? tee.map((t) => t.d) : [];
+    const kp = [[isFinite(avg(sc)) ? sg(+avg(sc).toFixed(2)) : '–', '평균 스코어'], [td.length ? Math.round(avg(td)) + 'm' : '–', '티샷 평균'], [par >= 4 && tee.length ? Math.round(tc.fw / tee.length * 100) + '%' : '–', '페어웨이 안착'], [Math.round(rows.filter((r) => r.gir).length / n * 100) + '%', 'GIR'], [avg(rows.map((r) => r.putts)).toFixed(2), '평균 퍼트']];
+    const kpb = el('div', 'smkp'); kp.forEach(([v, l]) => { const d = el('div'); d.append(el('b', '', v), l); kpb.append(d); });
+    const bar = el('div', 'smbar');
+    [['fw', '페어웨이', CAT.fw[0], '#111'], ['rough', '러프', CAT.rough[0], '#fff'], ['bunker', '벙커', CAT.bunker[0], '#111'], ['bad', 'OB·페널티', CAT.pen[0], '#fff']].forEach(([key, lab, bg, fg]) => {
+      if (!tc[key]) return; const s = el('span', '', `${lab} ${tc[key]}`); s.style.flex = tc[key]; s.style.background = bg; s.style.color = fg; s.title = `${lab} ${tc[key]}명`; bar.append(s);
+    });
+    const tb = el('table'), th = el('tr'); ['', '닉네임', '티샷', '결과', '퍼트', '스코어'].forEach((t, i) => th.append(el('th', i === 1 ? 'l' : '', t)));
+    const tbody = el('tbody');
+    rows.sort((a, b) => (a.score ?? 99) - (b.score ?? 99)).forEach((r) => {
+      const tr = el('tr'), sw = el('td'), dotEl = el('span', 'sw'); dotEl.style.cssText = `display:inline-block;width:10px;height:10px;border-radius:50%;background:${r.p.col}`; sw.append(dotEl);
+      tr.append(sw, el('td', 'l', r.p.nick), el('td', '', r.tee ? Math.round(r.tee.d) + 'm' : '–'), el('td', '', r.tee ? r.tee.g : '–'), el('td', '', r.putts), el('td', 'fin ' + cls(r.score), r.score === null ? '–' : sg(r.score)));
+      tbody.append(tr);
+    });
+    const thead = el('thead'); thead.append(th); tb.append(thead, tbody);
+    const wrapT = el('div', 'smrows scroll'); wrapT.append(tb);
+    box.replaceChildren(el('h3', '', `${hole}번 홀 · 선택한 ${n}명`), kpb, el('div', 'sub', par >= 4 ? '티샷 결과' : '티샷 결과 (파3)'), bar, wrapT);
+  }
+  function picks() {
+    const ps = players(), q = find.trim().toLowerCase();
+    $s('smCount').textContent = `${sel.size} / ${ps.length}명`;
+    $s('smPick').replaceChildren(...ps.filter((nick) => !q || nick.toLowerCase().includes(q)).map((nick) => {
+      const lab = el('label', sel.has(nick) ? 'on' : ''), cb = el('input'), sw = el('span', 'sw');
+      cb.type = 'checkbox'; cb.checked = sel.has(nick); sw.style.background = colorOf(nick);
+      const r = R.find((x) => x.course === c && x.nick === nick);
+      cb.addEventListener('change', () => { touched = true; if (cb.checked) sel.add(nick); else sel.delete(nick); refresh(true); });
+      lab.append(cb, sw, nick); if (r) lab.append(el('small', '', r.rank + '위'));
+      return lab;
+    }));
+  }
+  function refresh(keepK) {
+    build(); if (!keepK) k = 0; k = Math.min(k, maxK());
+    picks(); ui(); draw(); stats();
+    const m = holeMeta();
+    $s('smTitle').textContent = `${c}코스 ${hole}번 홀`;
+    $s('smInfo').textContent = m ? `Par ${m.par} · ${paths.length}명 표시` : '';
+    $s('smMsg').textContent = !m ? '이 홀은 아직 샷 기록이 없습니다.' : paths.length ? '' : '선수를 골라 주세요.';
+  }
+  async function setHole(h) {
+    hole = h;
+    $s('smHoles').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.h === h)));
+    const m = holeMeta(); img = m && m.img ? await loadImg(m.img) : null;
+    if (hole === h) refresh();
+  }
+  function setCourse(cc) {
+    c = cc;
+    document.querySelectorAll('#smCourse .tab').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.c === cc)));
+    const ps = players();
+    // 처음엔 이 코스 상위 5명만 선택 (직접 고른 뒤에는 고른 선수 유지)
+    if (!touched) sel = new Set(ps.slice(0, 5));
+    setHole(1);
+  }
+  async function open() {
+    if (data) { size(); draw(); return; }
+    if (!loading) loading = fetch('data/shots.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    try { data = await loading; } catch (e) { loading = null; $s('smMsg').textContent = '샷 기록을 불러오지 못했습니다. (' + e.message + ')'; return; }
+    $s('smHoles').replaceChildren(...Array.from({ length: 18 }, (_, i) => { const b = el('button', '', i + 1); b.dataset.h = i + 1; b.setAttribute('aria-label', (i + 1) + '번 홀'); return b; }));
+    $s('smLegend').replaceChildren(...Object.values(CAT).slice(0, 5).map(([col, lab]) => { const s = el('span'), i = el('i'); i.style.background = col; s.append(i, lab); return s; }), el('span', '', '□ 티 · 선 색 = 선수 색(10명 이하)'));
+    size(); setCourse(c);
+  }
+  $s('smHoles').addEventListener('click', (e) => { const b = e.target.closest('button[data-h]'); if (b) setHole(+b.dataset.h); });
+  $s('smShots').addEventListener('click', (e) => { const b = e.target.closest('button[data-k]'); if (b) playTo(+b.dataset.k); });
+  $s('smPlay').addEventListener('click', () => playTo(k >= maxK() ? 0 : k + 1));
+  document.getElementById('smCourse').addEventListener('click', (e) => { const b = e.target.closest('.tab'); if (b && data) setCourse(b.dataset.c); });
+  $s('smAll').addEventListener('click', () => { touched = true; players().forEach((n) => sel.add(n)); refresh(true); });
+  $s('smNone').addEventListener('click', () => { touched = true; players().forEach((n) => sel.delete(n)); refresh(true); });
+  $s('smFind').addEventListener('input', (e) => { find = e.target.value; picks(); });
+  new ResizeObserver(() => { if (data) { size(); draw(); } }).observe(cv);
+  return { open };
+})();
+if (location.hash === '#shot') document.querySelector('.mtab[data-v=shot]').click();
+
 rank(); holes();
 const ro = new ResizeObserver(() => holes());
 ro.observe(document.getElementById('holeFig'));

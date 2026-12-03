@@ -1,4 +1,4 @@
-import json, os, sys, time, urllib.request, datetime
+import json, os, sys, time, urllib.request, urllib.parse, datetime
 OUT = sys.argv[1]
 os.makedirs(OUT, exist_ok=True)
 WTM, TR = 1337296, 1337616
@@ -52,7 +52,7 @@ def get(path):
     return d
 
 summ = get(f'info/{WTM}/summary')['data']
-rows, holes, rec = [], [], []
+rows, holes, rec, shot_jobs = [], [], [], []
 for c, ts in TS.items():
     for r in get(f'rank/stroke/course/{ts}?page=1&rows=200&orderType=1&gender=&trCode={TR}&tsCode={ts}')['data']:
         sc = get(f"scorecard/{r['pgCode']}/{r['userNo']}")['data']
@@ -66,6 +66,8 @@ for c, ts in TS.items():
                      'bogey': sum(1 for x in h if x['score'] >= 1), 'mull': sum(x['mulligan'] for x in h),
                      'course_name': CN[c], 'date': i['gameDate'][:16].replace('T', ' '), 'par': par, 'strokes': par + r['score'],
                      'outlier': 1 if r['score'] >= 40 else 0})
+        if i.get('userId'):
+            shot_jobs.append((c, r['userNickname'], str(r['pgCode']), i['userId'], {x['holeNo']: x['basicPar'] for x in h}))
         try:
             nasmo[c + '|' + r['userNickname']] = clips(r['pgCode'], r['userNo'])
         except Exception as e:
@@ -83,13 +85,66 @@ for c, ts in TS.items():
         if isinstance(x, dict) and 'holeNo' in x:
             rec.append({'type': '홀인원', 'course': c, 'where': f"{x['holeNo']}번 홀", 'rank': 1, 'nick': x['userNickname'], 'value': x['holeNo'], 'unit': '번 홀', 'date': x['holeinoneDate'][:16].replace('T', ' ')})
 
+# ---------- 샷 기록 (샷맵용) ----------
+# 끝난 라운드(pgCode)의 샷 기록은 바뀌지 않으므로 라운드 단위로 캐시. 아이디는 조회에만 쓰고 저장하지 않음
+SL = 'https://lobby.golfzon.com/v1/dotcom/scorecard/score/target/'
+SCACHE = os.path.join(OUT, 'shots_cache.json')
+try:
+    scache = json.load(open(SCACHE, encoding='utf-8'))
+except Exception:
+    scache = {}
+
+def hole_shots(pg, uid, hn):
+    L_ = raw(f'{SL}{pg}/course/{urllib.parse.quote(uid)}/record/{hn}/list') or []
+    if not L_:
+        return {'s': []}
+    a = L_[0]
+    return {'t': [round(a['teeX'], 2), round(a['teeY'], 2)], 'p': [round(a['holeX'], 2), round(a['holeY'], 2)], 'img': a.get('yardageImage') or '',
+            's': [[s['ground'], round(float(s['distance']), 1), round(s['x'], 2), round(s['y'], 2)] for s in L_]}
+
+def round_shots(job):
+    c, nick, pg, uid, pars = job
+    have = scache.get(pg) or {}
+    for hn in pars:
+        if str(hn) not in have:
+            try:
+                have[str(hn)] = hole_shots(pg, uid, hn)
+            except Exception:
+                pass
+    return pg, have
+
+from concurrent.futures import ThreadPoolExecutor
+with ThreadPoolExecutor(6) as ex:
+    for pg, have in ex.map(round_shots, shot_jobs):
+        scache[pg] = have
+keep = {j[2] for j in shot_jobs}
+scache = {k: v for k, v in scache.items() if k in keep}
+# 홀별 기준(가장 흔한 티 위치·핀 위치 중앙값·홀맵 이미지)과 선수별 샷
+from collections import Counter
+from statistics import median
+shole, sround = {}, {}
+for c, nick, pg, uid, pars in shot_jobs:
+    have = scache.get(pg) or {}
+    if len(have) < len(pars):
+        continue
+    sround[c + '|' + nick] = {hn: [v['t']] + [s for s in v['s']] for hn, v in have.items() if v.get('s')}
+    for hn, v in have.items():
+        if v.get('s'):
+            k = c + '|' + hn
+            e = shole.setdefault(k, {'par': pars.get(int(hn)), 'img': v['img'], 'tees': [], 'pins': []})
+            e['tees'].append(tuple(v['t'])); e['pins'].append(v['p'])
+for k, e in shole.items():
+    e['T'] = list(Counter(e.pop('tees')).most_common(1)[0][0])
+    ps = e.pop('pins'); e['P'] = [round(median(p[0] for p in ps), 2), round(median(p[1] for p in ps), 2)]
+shots = {'holes': shole, 'rounds': sround}
+
 now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
 ev = [{'name': summ['wtmName'].strip(), 'start': summ['wtmTimeStart'][:10], 'end': summ['wtmTimeEnd'][:10], 'rounds': summ['roundCount'],
        'players': summ['joinCount'], 'hio': summ['holeinoneCount'], 'venue': '우동 센텀 SM24', 'difficulty': 3, 'mulligan': 2, 'concede_m': 1.5,
        'wtm_code': WTM, 'updated': now.strftime('%Y-%m-%d %H:%M')}]
 if not rows:
     raise SystemExit('no ranking rows returned; not writing files')
-for n, d in [('event', ev), ('rounds', rows), ('holes', holes), ('records', rec), ('nasmo', nasmo), ('nasmo_cache', ncache)]:
+for n, d in [('event', ev), ('rounds', rows), ('holes', holes), ('records', rec), ('nasmo', nasmo), ('nasmo_cache', ncache), ('shots', shots), ('shots_cache', scache)]:
     with open(os.path.join(OUT, n + '.json'), 'w', encoding='utf-8') as f:
         json.dump(d, f, ensure_ascii=False)
 print('OK', now.isoformat(timespec='minutes'), 'rounds', len(rows), 'holes', len(holes), 'records', len(rec), 'nasmo', sum(len(v) for v in nasmo.values()), 'event_rounds', summ['roundCount'])
