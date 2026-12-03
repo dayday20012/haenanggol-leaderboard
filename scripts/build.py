@@ -6,7 +6,7 @@ r = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'scripts', 'refresh
 print(r.stdout.strip()); print(r.stderr.strip(), file=sys.stderr)
 if r.returncode != 0 or not r.stdout.startswith('OK'):
     sys.exit('refresh failed; index.html not changed')
-d = {n: json.load(open(os.path.join(DATA, n + '.json'), encoding='utf-8')) for n in ['event', 'rounds', 'holes', 'records']}
+d = {n: json.load(open(os.path.join(DATA, n + '.json'), encoding='utf-8')) for n in ['event', 'rounds', 'holes', 'records', 'nasmo']}
 s = json.dumps(d, ensure_ascii=False).replace('</', '<' + chr(92) + '/')
 body = open(os.path.join(ROOT, 'scripts', 'template.html'), encoding='utf-8').read().replace('/*DATA*/', s)
 head = '<!doctype html>\n<html lang="ko">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n</head>\n<body>\n'

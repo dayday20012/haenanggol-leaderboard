@@ -56,6 +56,24 @@ section{margin-bottom:34px}
 .recs li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
 .recs li small{color:var(--mut)}
 .note{font-size:13px;color:var(--mut);max-width:80ch}
+button.nb{font:inherit;font-size:13px;border:1px solid var(--g);background:none;color:var(--g);border-radius:999px;padding:3px 10px;cursor:pointer;min-height:30px}
+button.nb:hover{background:var(--g);color:#fff}
+#vm{position:fixed;inset:0;background:#000;color:#fff;display:none;flex-direction:column;z-index:20;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#vm.on{display:flex}
+#vm button{font:inherit;font-size:14px;background:#111;color:#fff;border:1px solid #555;border-radius:999px;padding:6px 14px;cursor:pointer;min-height:36px}
+#vm button.on{background:var(--lime);border-color:var(--lime);color:#0d1a12}
+#vm button:disabled{opacity:.35;cursor:default}
+.vh{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;gap:8px}
+.vt,#vclubs{display:flex;gap:6px;padding:0 12px 8px;overflow-x:auto}
+#vclubs button{flex:0 0 auto}
+.vbox{position:relative;flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:pan-y}
+#vid{width:100%;max-height:100%;background:#000}
+#vinfo{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.65);padding:4px 10px;font-size:14px;border-radius:6px}
+.vnav{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;gap:8px}
+.vnav label{font-size:13px;color:#bbb;display:flex;gap:4px;align-items:center}
+#vstrip{display:flex;gap:6px;overflow-x:auto;padding:0 12px 14px}
+#vm #vstrip button{flex:0 0 auto;width:96px;padding:2px;font-size:11px;text-align:center;border-radius:6px}
+#vstrip img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#222;border-radius:4px}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.kpi b{font-size:26px}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;800&display=swap">
@@ -68,13 +86,13 @@ section{margin-bottom:34px}
 <main class="band"><div class="wrap">
 <section id="ranking">
 <h2>코스별 순위</h2>
-<p class="sub">베스트 라운드 기준 · 최종 = 원스코어 + 보정(등급·시스템·성별) · 행을 누르면 홀별 스코어</p>
+<p class="sub">베스트 라운드 기준 · 최종 = 원스코어 + 보정(등급·시스템·성별) · 행을 누르면 홀별 스코어 · ▶ 버튼은 나스모 연속 재생</p>
 <div class="tabs" role="tablist" aria-label="코스 선택">
 <button class="tab" role="tab" data-c="A" aria-selected="true">A 해내다 스카이/마운틴</button>
 <button class="tab" role="tab" data-c="B" aria-selected="false">B 로드힐스 힐스/로드</button>
 <button class="tab" role="tab" data-c="C" aria-selected="false">C 마이다스밸리 청평</button>
 </div>
-<div class="card scroll"><table><thead><tr><th>순위</th><th class="l">닉네임</th><th>라운드</th><th>타수</th><th>원스코어</th><th>보정</th><th>최종</th><th>평균비거리</th><th>GIR</th><th>퍼트</th><th>버디</th></tr></thead><tbody id="rankBody"></tbody></table></div>
+<div class="card scroll"><table><thead><tr><th>순위</th><th class="l">닉네임</th><th>라운드</th><th>타수</th><th>원스코어</th><th>보정</th><th>최종</th><th>평균비거리</th><th>GIR</th><th>퍼트</th><th>버디</th><th>나스모</th></tr></thead><tbody id="rankBody"></tbody></table></div>
 </section>
 <section id="combined">
 <h2>합산 예상 순위</h2>
@@ -92,12 +110,21 @@ section{margin-bottom:34px}
 </section>
 <p class="note" id="foot"></p>
 </div></main>
+<div id="vm" role="dialog" aria-modal="true" aria-labelledby="vname">
+<div class="vh"><b id="vname"></b><button id="vclose">닫기 ✕</button></div>
+<div class="vt"><button data-m="hole" class="on">홀별</button><button data-m="club">클럽별</button></div>
+<div id="vclubs" hidden></div>
+<div class="vbox" id="vbox"><video id="vid" playsinline controls></video><div id="vinfo"></div></div>
+<div class="vnav"><button id="vprev">◀ 이전</button><span id="vpos"></span><label><input type="checkbox" id="vauto" checked>연속 재생</label><button id="vnext">다음 ▶</button></div>
+<div id="vstrip"></div>
+</div>
+<video id="pre" preload="auto" muted playsinline hidden></video>
 <script id="data" type="application/json">/*DATA*/</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
 <script>
 {
 const D = JSON.parse(document.getElementById('data').textContent);
-const ev = D.event[0], R = D.rounds, H = D.holes, REC = D.records;
+const ev = D.event[0], R = D.rounds, H = D.holes, REC = D.records, NM = D.nasmo || {};
 const sg = (v) => { v = +v; return v > 0 ? '+' + v : String(v); };
 const cls = (v) => (v === null ? '' : +v < 0 ? 'neg' : +v > 0 ? 'pos' : '');
 const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt !== undefined) e.textContent = txt; return e; };
@@ -131,13 +158,22 @@ function rank() {
     [[r.rank], [r.nick, 'l'], [r.rounds], [r.strokes], [sg(r.raw), cls(r.raw)], [sg(r.rev)], [sg(r.final), 'fin ' + cls(r.final)], [Math.round(r.avgD) + 'm'], [(+r.gir).toFixed(1) + '%'], [(+r.putt).toFixed(1)], [r.birdie]]
       .forEach(([t, c]) => tr.append(el('td', c, t)));
     const k = r.course + '|' + r.nick;
+    const cl = NM[k] || [], nt = el('td');
+    if (cl.length) {
+      const nb = el('button', 'nb', '▶ ' + cl.length);
+      nb.setAttribute('aria-label', r.nick + ' 나스모 ' + cl.length + '개 보기');
+      nb.addEventListener('click', (e) => { e.stopPropagation(); openViewer(r); });
+      nb.addEventListener('keydown', (e) => e.stopPropagation());
+      nt.append(nb);
+    } else nt.textContent = '–';
+    tr.append(nt);
     tr.tabIndex = 0;
     const tog = () => { open = open === k ? null : k; rank(); };
     tr.addEventListener('click', tog);
     tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') tog(); });
     out.push(tr);
     if (open === k) {
-      const dr = el('tr', 'det'), td = el('td'); td.colSpan = 11;
+      const dr = el('tr', 'det'), td = el('td'); td.colSpan = 12;
       const info = el('div', 'sub', `${r.date} · 최대비거리 ${Math.round(r.maxD)}m · 페어웨이 ${(+r.fw).toFixed(1)}% · 이글 ${r.eagle} · 보기 이상 ${r.bogey} · 멀리건 ${r.mull} · 파 ${r.par}`);
       const g = el('div', 'holes');
       const hs = H.filter((x) => x.course === r.course && x.nick === r.nick).sort((a, b) => a.hole - b.hole);
@@ -147,7 +183,7 @@ function rank() {
       const sc = el('div', 'scroll'); sc.append(g); td.append(info, sc); dr.append(td); out.push(dr);
     }
   }
-  if (!rows.length) { const tr = el('tr'), td = el('td', 'l', '아직 이 코스 기록이 없습니다.'); td.colSpan = 11; tr.append(td); out.push(tr); }
+  if (!rows.length) { const tr = el('tr'), td = el('td', 'l', '아직 이 코스 기록이 없습니다.'); td.colSpan = 12; tr.append(td); out.push(tr); }
   tb.replaceChildren(...out);
 }
 
@@ -193,6 +229,94 @@ const recs = document.getElementById('recs');
   if (!rs.length) ol.append(el('li', '', '아직 기록 없음'));
   card.append(ol); recs.append(card);
 });
+
+/* ---------- 나스모 뷰어: 홀별·클럽별로 이어서 재생 ---------- */
+const MB = 'https://nasmothumbnail.golfzon.com/';
+const CATS = ['드라이버', '우드/유틸', '아이언', '웨지', '퍼터'];
+const CLUB = { DRIVER: '드라이버', WOOD: '우드/유틸', UTILITY: '우드/유틸', IRON: '아이언', WEDGE: '웨지', PUTTER: '퍼터' };
+const clubKo = (c) => CLUB[c.club] || '기타';
+const SCN = { '-3': '알바트로스', '-2': '이글', '-1': '버디', '0': '파', '1': '보기', '2': '더블보기', '3': '트리플보기' };
+const $ = (id) => document.getElementById(id);
+const vm = $('vm'), vid = $('vid'), pre = $('pre');
+const V = { r: null, all: [], list: [], idx: 0, mode: 'hole', club: CATS[0], back: null };
+
+function holeLabel(c) {
+  const h = H.find((x) => x.course === V.r.course && x.nick === V.r.nick && +x.hole === c.h);
+  if (!h) return c.h + '번 홀';
+  const s = +h.score;
+  return `${c.h}번 홀 · ${+h.par + s === 1 ? '홀인원' : SCN[String(s)] || sg(s)}`;
+}
+const dist = (c) => (c.club === 'PUTTER' ? '퍼트 ' : '') + c.carry + 'm';
+
+function openViewer(r) {
+  V.r = r; V.all = NM[r.course + '|' + r.nick] || []; V.mode = 'hole'; V.back = document.activeElement;
+  vid.muted = false;
+  $('vname').textContent = `${r.nick} · ${r.course}코스 베스트 라운드 나스모`;
+  if (!vm.classList.contains('on')) { try { history.pushState({ nasmo: 1 }, ''); } catch (e) {} }
+  vm.classList.add('on'); document.body.style.overflow = 'hidden';
+  setMode('hole', true); buildList(); show(0);
+  $('vclose').focus();
+}
+function setMode(m, silent) {
+  V.mode = m;
+  document.querySelectorAll('.vt button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
+  $('vclubs').hidden = m !== 'club';
+  if (m === 'club' && !V.all.some((c) => clubKo(c) === V.club)) V.club = CATS.find((k) => V.all.some((c) => clubKo(c) === k)) || CATS[0];
+  if (!silent) { buildList(); show(0); }
+}
+function buildList() {
+  V.list = V.mode === 'hole' ? V.all : V.all.filter((c) => clubKo(c) === V.club);
+  $('vclubs').replaceChildren(...CATS.map((k) => {
+    const n = V.all.filter((c) => clubKo(c) === k).length, b = el('button', k === V.club ? 'on' : '', `${k} ${n}`);
+    b.dataset.c = k; b.disabled = !n; return b;
+  }));
+  $('vstrip').replaceChildren(...V.list.map((c, i) => {
+    const b = el('button'), im = el('img'); im.loading = 'lazy'; im.alt = ''; im.src = MB + c.img;
+    b.dataset.i = i; b.append(im, `${c.h}H ${clubKo(c)}`); return b;
+  }));
+}
+function mark() {
+  $('vpos').textContent = V.list.length ? `${V.idx + 1} / ${V.list.length}` : '영상 없음';
+  $('vprev').disabled = V.idx <= 0; $('vnext').disabled = V.idx >= V.list.length - 1;
+  const strip = $('vstrip');
+  strip.querySelectorAll('button').forEach((b, i) => {
+    b.classList.toggle('on', i === V.idx);
+    if (i === V.idx) strip.scrollTo({ left: b.offsetLeft - (strip.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' });
+  });
+}
+function show(i) {
+  const c = V.list[i];
+  if (!c) { vid.removeAttribute('src'); vid.load(); $('vinfo').textContent = ''; mark(); return; }
+  V.idx = i;
+  vid.poster = MB + c.img; vid.src = MB + c.mov;
+  $('vinfo').textContent = `${holeLabel(c)} · ${clubKo(c)} · ${dist(c)}`;
+  vid.play().catch((e) => { if (e && e.name === 'NotAllowedError') { vid.muted = true; vid.play().catch(() => {}); } });
+  const n = V.list[i + 1]; if (n) pre.src = MB + n.mov;
+  mark();
+}
+function closeV(fromBack) {
+  if (!vm.classList.contains('on')) return;
+  vid.pause(); vid.removeAttribute('src'); vid.load(); pre.removeAttribute('src');
+  vm.classList.remove('on'); document.body.style.overflow = ''; V.r = null;
+  if (V.back && V.back.focus) V.back.focus();
+  if (!fromBack && history.state && history.state.nasmo) { try { history.back(); } catch (e) {} }
+}
+window.addEventListener('popstate', () => closeV(true));
+vid.addEventListener('ended', () => { if ($('vauto').checked && V.idx < V.list.length - 1) show(V.idx + 1); });
+vid.addEventListener('error', () => { if (!V.r || !vid.getAttribute('src')) return; const c = V.list[V.idx]; $('vinfo').textContent = (c ? c.h + '번 홀 · ' : '') + '영상을 불러오지 못했습니다'; });
+$('vprev').onclick = () => V.idx > 0 && show(V.idx - 1);
+$('vnext').onclick = () => V.idx < V.list.length - 1 && show(V.idx + 1);
+$('vclose').onclick = () => closeV();
+document.querySelector('.vt').addEventListener('click', (e) => { const b = e.target.closest('button[data-m]'); if (b && b.dataset.m !== V.mode) setMode(b.dataset.m); });
+$('vclubs').addEventListener('click', (e) => { const b = e.target.closest('button[data-c]'); if (b && !b.disabled) { V.club = b.dataset.c; buildList(); show(0); } });
+$('vstrip').addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (b) show(+b.dataset.i); });
+document.addEventListener('keydown', (e) => {
+  if (!vm.classList.contains('on')) return;
+  if (e.key === 'ArrowRight') $('vnext').click(); else if (e.key === 'ArrowLeft') $('vprev').click(); else if (e.key === 'Escape') closeV();
+});
+let tx = null;
+$('vbox').addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; }, { passive: true });
+$('vbox').addEventListener('touchend', (e) => { if (tx == null) return; const dx = e.changedTouches[0].clientX - tx; tx = null; if (dx < -50) $('vnext').click(); else if (dx > 50) $('vprev').click(); });
 
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
   course = t.dataset.c; open = null;

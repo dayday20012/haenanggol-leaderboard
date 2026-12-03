@@ -1,10 +1,47 @@
-import json, os, sys, urllib.request, datetime
+import json, os, sys, time, urllib.request, datetime
 OUT = sys.argv[1]
 os.makedirs(OUT, exist_ok=True)
 WTM, TR = 1337296, 1337616
 TS = {'A': 2671177, 'B': 2671178, 'C': 2671179}
 CN = {'A': '해내다 CC 스카이/마운틴', 'B': '로드힐스 힐스/로드', 'C': '마이다스밸리 청평'}
 B = 'https://fairway.golfzon.com/v1/tournament/'
+L = 'https://lobby.golfzon.com/v1/dotcom/nasmo/'
+CACHE = os.path.join(OUT, 'nasmo_cache.json')
+try:
+    ncache = json.load(open(CACHE, encoding='utf-8'))
+except Exception:
+    ncache = {}
+nasmo = {}
+
+def raw(url, tries=3):
+    req = urllib.request.Request(url, headers={'Origin': 'https://www.golfzon.com', 'Referer': 'https://www.golfzon.com/', 'User-Agent': 'Mozilla/5.0'})
+    for k in range(tries):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.loads(r.read().decode('utf-8'))
+        except Exception:
+            if k == tries - 1:
+                raise
+            time.sleep(2)
+
+def clips(pg, user):
+    # 나스모(스윙 영상) 목록. 영상 정보는 바뀌지 않으므로 받은 것은 캐시에 두고 재사용
+    seqs = []
+    for h in raw(f'{L}tournament/{pg}/{user}') or []:
+        for s in (h.get('nasmoSeq'), h.get('tournamentNasmoSeq')):
+            if s and str(s) not in seqs:
+                seqs.append(str(s))
+    out = []
+    for s in seqs:
+        if s not in ncache:
+            try:
+                d = raw(L + s)
+                ncache[s] = {'h': d['holeNo'], 'club': d.get('clubType') or '', 'carry': round(d.get('carry') or 0),
+                             'img': d['imagePath'], 'mov': d['moviePath'], 't': d.get('createAt') or 0}
+            except Exception:
+                continue
+        out.append(ncache[s])
+    return sorted(out, key=lambda c: (c['h'], c['t']))
 
 def get(path):
     req = urllib.request.Request(B + path, headers={'Origin': 'https://www.golfzon.com', 'Referer': 'https://www.golfzon.com/', 'User-Agent': 'Mozilla/5.0'})
@@ -29,6 +66,10 @@ for c, ts in TS.items():
                      'bogey': sum(1 for x in h if x['score'] >= 1), 'mull': sum(x['mulligan'] for x in h),
                      'course_name': CN[c], 'date': i['gameDate'][:16].replace('T', ' '), 'par': par, 'strokes': par + r['score'],
                      'outlier': 1 if r['score'] >= 40 else 0})
+        try:
+            nasmo[c + '|' + r['userNickname']] = clips(r['pgCode'], r['userNo'])
+        except Exception as e:
+            print('nasmo skip', c, e, file=sys.stderr)
         for x in h:
             holes.append({'course': c, 'hole': x['holeNo'], 'par': x['basicPar'], 'nick': r['userNickname'], 'score': x['score']})
     for typ, lab in [(1, '롱기스트'), (2, '니어리스트')]:
@@ -48,7 +89,7 @@ ev = [{'name': summ['wtmName'].strip(), 'start': summ['wtmTimeStart'][:10], 'end
        'wtm_code': WTM, 'updated': now.strftime('%Y-%m-%d %H:%M')}]
 if not rows:
     raise SystemExit('no ranking rows returned; not writing files')
-for n, d in [('event', ev), ('rounds', rows), ('holes', holes), ('records', rec)]:
+for n, d in [('event', ev), ('rounds', rows), ('holes', holes), ('records', rec), ('nasmo', nasmo), ('nasmo_cache', ncache)]:
     with open(os.path.join(OUT, n + '.json'), 'w', encoding='utf-8') as f:
         json.dump(d, f, ensure_ascii=False)
-print('OK', now.isoformat(timespec='minutes'), 'rounds', len(rows), 'holes', len(holes), 'records', len(rec), 'event_rounds', summ['roundCount'])
+print('OK', now.isoformat(timespec='minutes'), 'rounds', len(rows), 'holes', len(holes), 'records', len(rec), 'nasmo', sum(len(v) for v in nasmo.values()), 'event_rounds', summ['roundCount'])
