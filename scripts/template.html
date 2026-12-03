@@ -56,6 +56,14 @@ section{margin-bottom:34px}
 .recs li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
 .recs li small{color:var(--mut)}
 .note{font-size:13px;color:var(--mut);max-width:80ch}
+.chg{background:#164d31;border:1px solid var(--lime);border-radius:10px;padding:12px 16px;margin:0 0 18px;max-width:880px}
+.chg h3{margin:0 0 8px;font-size:15px;color:var(--lime);font-weight:800}
+.chg h3 small{color:#b7cfbf;font-weight:400;margin-left:6px}
+.chg ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 8px}
+.chg li{background:#0f3d26;border-radius:999px;padding:3px 10px;font-size:14px;white-space:nowrap}
+.chg .row{display:flex;gap:8px;align-items:baseline;margin-top:6px;flex-wrap:wrap}
+.chg .row>span:first-child{font-size:13px;color:#b7cfbf;min-width:5.5em}
+.chg .up{color:var(--lime)}.chg .dn{color:#ff9b87}.chg .nw{color:#ffd166}
 button.nb{font:inherit;font-size:13px;border:1px solid var(--g);background:none;color:var(--g);border-radius:999px;padding:3px 10px;cursor:pointer;min-height:30px}
 button.nb:hover{background:var(--g);color:#fff}
 #vm{position:fixed;inset:0;background:#000;color:#fff;display:none;flex-direction:column;z-index:20;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
@@ -80,6 +88,7 @@ button.nb:hover{background:var(--g);color:#fff}
 <header class="band hero"><div class="wrap">
 <h1>해낭골 12월 연합대회 현황판</h1>
 <p class="lede" id="lede">불러오는 중…</p>
+<div class="chg" id="chg" hidden></div>
 <div class="chips" id="chips"><span class="chip live">진행중</span></div>
 <div class="kpis" id="kpis"></div>
 </div></header>
@@ -141,6 +150,39 @@ const lede = document.getElementById('lede'); lede.textContent = '';
 const b = (t) => el('b', '', t);
 if (comb.length) {
   lede.append(full ? `세 코스를 모두 친 선수는 ${full}명입니다. ` : '아직 세 코스를 모두 친 선수는 없습니다. ', '코스별 최종 성적을 단순 합산하면 ', b(comb[0].nick), '이 ', b(sg(comb[0].total)), `(${comb[0].played}개 코스)로 앞서 있습니다.`);
+}
+/* 직전 갱신 대비 변동 요약 (가장 최근 변동 1건) */
+const CH = D.changes || [], last = CH[CH.length - 1];
+if (last) {
+  const box = document.getElementById('chg'), md = (s) => (s || '').slice(5).replace('-', '.');
+  const h = el('h3', '', '변동 소식'); h.append(el('small', '', `${md(last.since)} → ${md(last.at)} 갱신 사이`)); box.append(h);
+  if (last.moves.length) {
+    const row = el('div', 'row'), ul = el('ul');
+    row.append(el('span', '', '합산 톱5'));
+    last.moves.forEach((m) => {
+      const li = el('li', '', `${m.to}위 ${m.nick} ${sg(m.total)} `);
+      if (m.from === null) li.append(el('span', 'nw', '신규'));
+      else if (m.from > m.to) li.append(el('span', 'up', '▲' + (m.from - m.to)));
+      else if (m.from < m.to) li.append(el('span', 'dn', '▼' + (m.to - m.from)));
+      else li.append(el('span', '', '–'));
+      ul.append(li);
+    });
+    last.out.forEach((o) => { const li = el('li', '', `${o.nick} `); li.append(el('span', 'dn', `톱5 밖으로${o.to ? ' (' + o.to + '위)' : ''}`)); ul.append(li); });
+    row.append(ul); box.append(row);
+  }
+  if (last.near.length) {
+    const row = el('div', 'row'), ul = el('ul');
+    row.append(el('span', '', '니어리스트'));
+    last.near.forEach((n) => {
+      const li = el('li', '', `${n.course} ${n.where} · `);
+      li.append(el('span', 'up', `${n.nick} ${(+n.value).toFixed(2)}m`));
+      if (n.prevNick) li.append(` (이전 ${n.prevNick === n.nick ? '' : n.prevNick + ' '}${(+n.prevValue).toFixed(2)}m)`);
+      else li.append(' (첫 기록)');
+      ul.append(li);
+    });
+    row.append(ul); box.append(row);
+  }
+  box.hidden = false;
 }
 const chips = document.getElementById('chips');
 [ev.start.slice(5).replace('-', '.') + ' ~ ' + ev.end.slice(5).replace('-', '.'), 'A 해내다 · B 로드힐스 · C 마이다스밸리', '핸디 보정 적용', `난이도 ${ev.difficulty} · 멀리건 ${ev.mulligan} · 컨시드 ${ev.concede_m}m`].forEach((t) => chips.append(el('span', 'chip', t)));
