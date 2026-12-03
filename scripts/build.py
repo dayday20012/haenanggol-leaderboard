@@ -56,9 +56,14 @@ if old_records is not None:
         if not o or o['nick'] != n['nick'] or o['value'] != n['value']:
             ev['near'].append({'course': c, 'where': n['where'], 'nick': n['nick'], 'value': n['value'],
                                'prevNick': o['nick'] if o else None, 'prevValue': o['value'] if o else None})
-if ev['moves'] or ev['near']:
+    # 새로 나온 홀인원
+    hk = lambda x: (x['course'], x['nick'], x['where'], x['date'])
+    seen = {hk(x) for x in old_records if x['type'] == '홀인원'}
+    ev['hio'] = [{'course': x['course'], 'nick': x['nick'], 'where': x['where'], 'date': x['date']}
+                 for x in d['records'] if x['type'] == '홀인원' and hk(x) not in seen]
+if ev['moves'] or ev['near'] or ev.get('hio'):
     changes = (changes + [ev])[-20:]
-    print('changes: top%d %s, nearest %d' % (TOP, 'yes' if ev['moves'] else 'no', len(ev['near'])))
+    print('changes: top%d %s, nearest %d, holeinone %d' % (TOP, 'yes' if ev['moves'] else 'no', len(ev['near']), len(ev.get('hio', []))))
 json.dump(changes, open(os.path.join(DATA, 'changes.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 d['changes'] = changes
 

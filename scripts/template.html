@@ -156,6 +156,12 @@ const CH = D.changes || [], last = CH[CH.length - 1];
 if (last) {
   const box = document.getElementById('chg'), md = (s) => (s || '').slice(5).replace('-', '.');
   const h = el('h3', '', '변동 소식'); h.append(el('small', '', `${md(last.since)} → ${md(last.at)} 갱신 사이`)); box.append(h);
+  if ((last.hio || []).length) {
+    const row = el('div', 'row'), ul = el('ul');
+    row.append(el('span', '', '홀인원'));
+    last.hio.forEach((x) => { const li = el('li'); li.append(el('span', 'nw', `⛳ ${x.nick}`), ` ${x.course}코스 ${x.where} · ${md(x.date.slice(0, 10))} ${x.date.slice(11)}`); ul.append(li); });
+    row.append(ul); box.append(row);
+  }
   if (last.moves.length) {
     const row = el('div', 'row'), ul = el('ul');
     row.append(el('span', '', '합산 톱5'));
