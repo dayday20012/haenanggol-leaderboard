@@ -177,8 +177,8 @@ button.nb:hover{background:var(--g);color:#fff}
 </section>
 <section id="combined">
 <h2>합산 예상 순위</h2>
-<p class="sub">공식 합산 랭킹은 세 코스를 모두 쳐야 집계됩니다. 아래는 코스별 최종 성적을 더한 참고용 값이며, 친 코스가 많은 순으로 정렬했습니다.</p>
-<div class="card scroll"><table><thead><tr><th>#</th><th class="l">닉네임</th><th>A</th><th>B</th><th>C</th><th>코스 수</th><th>합계</th></tr></thead><tbody id="combBody"></tbody></table></div>
+<p class="sub">공식 합산 랭킹은 세 코스를 모두 쳐야 집계됩니다. 아래는 코스별 최종 성적에 다라운드 보정(세 코스 합계 10R −1 · 20R −2 · 30R 이상 −5)을 더한 참고용 값이며, 친 코스가 많은 순으로 정렬했습니다.</p>
+<div class="card scroll"><table><thead><tr><th>#</th><th class="l">닉네임</th><th>A</th><th>B</th><th>C</th><th>코스 수</th><th>라운드</th><th>다라운드</th><th>합계</th></tr></thead><tbody id="combBody"></tbody></table></div>
 </section>
 <section id="holesec">
 <h2>홀별 난이도</h2>
@@ -213,8 +213,10 @@ const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.classN
 let course = 'A', open = null;
 
 const m = new Map();
-for (const r of R) { const p = m.get(r.nick) || { nick: r.nick, A: null, B: null, C: null }; p[r.course] = +r.final; m.set(r.nick, p); }
-const comb = [...m.values()].map((p) => { const v = ['A', 'B', 'C'].map((c) => p[c]).filter((x) => x !== null); return { ...p, played: v.length, total: v.reduce((a, b) => a + b, 0) }; })
+for (const r of R) { const p = m.get(r.nick) || { nick: r.nick, A: null, B: null, C: null, rounds: 0 }; p[r.course] = +r.final; p.rounds += +r.rounds; m.set(r.nick, p); }
+// 다라운드 보정: 세 코스 라운드 합계 10R -1 · 20R -2 · 30R 이상 -5
+const multiBonus = (n) => (n >= 30 ? -5 : n >= 20 ? -2 : n >= 10 ? -1 : 0);
+const comb = [...m.values()].map((p) => { const v = ['A', 'B', 'C'].map((c) => p[c]).filter((x) => x !== null), bonus = multiBonus(p.rounds); return { ...p, played: v.length, bonus, total: v.reduce((a, b) => a + b, 0) + bonus }; })
   .sort((a, b) => b.played - a.played || a.total - b.total);
 const best = [...R].sort((a, b) => a.raw - b.raw)[0];
 const full = comb.filter((p) => p.played === 3).length;
@@ -222,46 +224,53 @@ const full = comb.filter((p) => p.played === 3).length;
 const lede = document.getElementById('lede'); lede.textContent = '';
 const b = (t) => el('b', '', t);
 if (comb.length) {
-  lede.append(full ? `세 코스를 모두 친 선수는 ${full}명입니다. ` : '아직 세 코스를 모두 친 선수는 없습니다. ', '코스별 최종 성적을 단순 합산하면 ', b(comb[0].nick), '이 ', b(sg(comb[0].total)), `(${comb[0].played}개 코스)로 앞서 있습니다.`);
+  lede.append(full ? `세 코스를 모두 친 선수는 ${full}명입니다. ` : '아직 세 코스를 모두 친 선수는 없습니다. ', '코스별 최종 성적과 다라운드 보정을 더하면 ', b(comb[0].nick), '이 ', b(sg(comb[0].total)), `(${comb[0].played}개 코스)로 앞서 있습니다.`);
 }
 /* 직전 갱신 대비 변동 요약 (가장 최근 변동 1건) */
 const CH = D.changes || [], last = CH[CH.length - 1];
-if (last) {
+{
+  // 합산 톱5는 항상 표시 · 화살표는 가장 최근 순위 변동 기준
   const box = document.getElementById('chg'), md = (s) => (s || '').slice(5).replace('-', '.');
-  const h = el('h3', '', '변동 소식'); h.append(el('small', '', `${md(last.since)} → ${md(last.at)} 갱신 사이`)); box.append(h);
-  if ((last.hio || []).length) {
-    const row = el('div', 'row'), ul = el('ul');
-    row.append(el('span', '', '홀인원'));
-    last.hio.forEach((x) => { const li = el('li'); li.append(el('span', 'nw', `⛳ ${x.nick}`), ` ${x.course}코스 ${x.where} · ${md(x.date.slice(0, 10))} ${x.date.slice(11)}`); ul.append(li); });
-    row.append(ul); box.append(row);
-  }
-  if (last.moves.length) {
-    const row = el('div', 'row'), ul = el('ul');
-    row.append(el('span', '', '합산 톱5'));
-    last.moves.forEach((m) => {
-      const li = el('li', '', `${m.to}위 ${m.nick} ${sg(m.total)} `);
+  const top = comb.slice(0, 5);
+  const mv = [...CH].reverse().find((c) => c.moves && c.moves.length);
+  const fresh = mv && mv.moves.map((x) => x.nick).join('|') === top.map((x) => x.nick).join('|');
+  const h = el('h3', '', '합산 톱5'); h.append(el('small', '', fresh ? `${md(mv.since)} → ${md(mv.at)} 갱신 사이 순위 변동` : `기준 ${md(ev.updated)}`)); box.append(h);
+  const row = el('div', 'row'), ul = el('ul');
+  top.forEach((p, i) => {
+    const li = el('li', '', `${i + 1}위 ${p.nick} ${sg(p.total)} `);
+    const m = fresh ? mv.moves[i] : null;
+    if (m) {
       if (m.from === null) li.append(el('span', 'nw', '신규'));
       else if (m.from > m.to) li.append(el('span', 'up', '▲' + (m.from - m.to)));
       else if (m.from < m.to) li.append(el('span', 'dn', '▼' + (m.to - m.from)));
-      else li.append(el('span', '', '–'));
-      ul.append(li);
-    });
-    last.out.forEach((o) => { const li = el('li', '', `${o.nick} `); li.append(el('span', 'dn', `톱5 밖으로${o.to ? ' (' + o.to + '위)' : ''}`)); ul.append(li); });
-    row.append(ul); box.append(row);
+    }
+    ul.append(li);
+  });
+  if (fresh) mv.out.forEach((o) => { const li = el('li', '', `${o.nick} `); li.append(el('span', 'dn', `톱5 밖으로${o.to ? ' (' + o.to + '위)' : ''}`)); ul.append(li); });
+  row.append(ul); box.append(row);
+  // 홀인원·니어리스트는 가장 최근 갱신에서 바뀐 것이 있을 때만
+  if (last && ((last.hio || []).length || last.near.length)) {
+    const h2 = el('h3', '', '변동 소식'); h2.style.marginTop = '12px'; h2.append(el('small', '', `${md(last.since)} → ${md(last.at)} 갱신 사이`)); box.append(h2);
+    if ((last.hio || []).length) {
+      const r2 = el('div', 'row'), u2 = el('ul');
+      r2.append(el('span', '', '홀인원'));
+      last.hio.forEach((x) => { const li = el('li'); li.append(el('span', 'nw', `⛳ ${x.nick}`), ` ${x.course}코스 ${x.where} · ${md(x.date.slice(0, 10))} ${x.date.slice(11)}`); u2.append(li); });
+      r2.append(u2); box.append(r2);
+    }
+    if (last.near.length) {
+      const r2 = el('div', 'row'), u2 = el('ul');
+      r2.append(el('span', '', '니어리스트'));
+      last.near.forEach((n) => {
+        const li = el('li', '', `${n.course} ${n.where} · `);
+        li.append(el('span', 'up', `${n.nick} ${(+n.value).toFixed(2)}m`));
+        if (n.prevNick) li.append(` (이전 ${n.prevNick === n.nick ? '' : n.prevNick + ' '}${(+n.prevValue).toFixed(2)}m)`);
+        else li.append(' (첫 기록)');
+        u2.append(li);
+      });
+      r2.append(u2); box.append(r2);
+    }
   }
-  if (last.near.length) {
-    const row = el('div', 'row'), ul = el('ul');
-    row.append(el('span', '', '니어리스트'));
-    last.near.forEach((n) => {
-      const li = el('li', '', `${n.course} ${n.where} · `);
-      li.append(el('span', 'up', `${n.nick} ${(+n.value).toFixed(2)}m`));
-      if (n.prevNick) li.append(` (이전 ${n.prevNick === n.nick ? '' : n.prevNick + ' '}${(+n.prevValue).toFixed(2)}m)`);
-      else li.append(' (첫 기록)');
-      ul.append(li);
-    });
-    row.append(ul); box.append(row);
-  }
-  box.hidden = false;
+  box.hidden = !top.length;
 }
 const chips = document.getElementById('chips');
 [ev.start.slice(5).replace('-', '.') + ' ~ ' + ev.end.slice(5).replace('-', '.'), 'A 해내다 · B 로드힐스 · C 마이다스밸리', '핸디 보정 적용', `난이도 ${ev.difficulty} · 멀리건 ${ev.mulligan} · 컨시드 ${ev.concede_m}m`].forEach((t) => chips.append(el('span', 'chip', t)));
@@ -310,7 +319,7 @@ function rank() {
 
 document.getElementById('combBody').replaceChildren(...comb.map((p, i) => {
   const tr = el('tr');
-  [[i + 1], [p.nick, 'l'], [p.A === null ? '–' : sg(p.A), cls(p.A)], [p.B === null ? '–' : sg(p.B), cls(p.B)], [p.C === null ? '–' : sg(p.C), cls(p.C)], [p.played], [sg(p.total), 'fin ' + cls(p.total)]]
+  [[i + 1], [p.nick, 'l'], [p.A === null ? '–' : sg(p.A), cls(p.A)], [p.B === null ? '–' : sg(p.B), cls(p.B)], [p.C === null ? '–' : sg(p.C), cls(p.C)], [p.played], [p.rounds], [p.bonus ? sg(p.bonus) : '–', cls(p.bonus)], [sg(p.total), 'fin ' + cls(p.total)]]
     .forEach(([t, c]) => tr.append(el('td', c, t)));
   return tr;
 }));

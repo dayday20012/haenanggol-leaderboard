@@ -14,10 +14,13 @@ def load(n, default=None):
 
 def combined(rounds):
     # 페이지의 합산 예상 순위와 같은 규칙: 친 코스 수 많은 순, 같으면 합계 낮은 순
-    m = {}
+    # 다라운드 보정: 세 코스 라운드 합계 10R -1 · 20R -2 · 30R 이상 -5
+    m, n = {}, {}
     for r in rounds:
         m.setdefault(r['nick'], {})[r['course']] = r['final']
-    rows = [{'nick': k, 'played': len(v), 'total': sum(v.values())} for k, v in m.items()]
+        n[r['nick']] = n.get(r['nick'], 0) + int(r['rounds'])
+    bonus = lambda k: -5 if n[k] >= 30 else -2 if n[k] >= 20 else -1 if n[k] >= 10 else 0
+    rows = [{'nick': k, 'played': len(v), 'total': sum(v.values()) + bonus(k)} for k, v in m.items()]
     rows.sort(key=lambda p: (-p['played'], p['total']))
     for i, p in enumerate(rows):
         p['rank'] = i + 1

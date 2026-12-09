@@ -44,9 +44,7 @@ def clips(pg, user):
     return sorted(out, key=lambda c: (c['h'], c['t']))
 
 def get(path):
-    req = urllib.request.Request(B + path, headers={'Origin': 'https://www.golfzon.com', 'Referer': 'https://www.golfzon.com/', 'User-Agent': 'Mozilla/5.0'})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        d = json.loads(r.read().decode('utf-8'))
+    d = raw(B + path)   # 일시적인 연결 오류는 raw()에서 최대 3번 재시도
     if d.get('status') != 200:
         raise SystemExit('API error ' + path + ' ' + str(d.get('message')))
     return d
