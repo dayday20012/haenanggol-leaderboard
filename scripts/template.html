@@ -104,6 +104,25 @@ section{margin-bottom:34px}
 .smbar span{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;overflow:hidden;white-space:nowrap}
 .smrows{margin-top:10px;font-size:13px}
 .smrows table td,.smrows table th{padding:5px 4px}
+.anapick{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 18px}
+.anapick label{font-weight:600;font-size:14px}
+.anapick input{font:inherit;font-size:16px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);min-width:min(320px,100%)}
+.anahead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;margin-bottom:6px}
+.anahead h3{margin:0;font-size:24px;font-weight:800}
+.anachips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 18px}
+.anachips span{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;background:var(--panel)}
+.anah{font-size:17px;font-weight:800;margin:18px 0 8px}
+.focus{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:12px}
+.focus .card{border-left:4px solid var(--r)}
+.focus.good .card{border-left-color:var(--g)}
+.focus h4{margin:0 0 4px;font-size:16px}
+.focus .num{font-size:13px;color:var(--mut);margin-bottom:8px}
+.focus .num b{color:var(--ink);font-size:15px}
+.focus .gain{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:color-mix(in srgb,var(--r) 14%,transparent);color:var(--r);margin-bottom:8px}
+.focus p{margin:0;font-size:14px}
+.pbar{position:relative;height:10px;border-radius:5px;background:var(--line);min-width:90px}
+.pbar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.pbar::after{content:'';position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px dashed var(--mut)}
 button.nb{font:inherit;font-size:13px;border:1px solid var(--g);background:none;color:var(--g);border-radius:999px;padding:3px 10px;cursor:pointer;min-height:30px}
 button.nb:hover{background:var(--g);color:#fff}
 #vm{position:fixed;inset:0;background:#000;color:#fff;display:none;flex-direction:column;z-index:20;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
@@ -136,6 +155,7 @@ button.nb:hover{background:var(--g);color:#fff}
 <div class="mtabs" role="tablist" aria-label="화면 선택">
 <button class="mtab" role="tab" data-v="board" aria-selected="true">현황판</button>
 <button class="mtab" role="tab" data-v="shot" aria-selected="false">샷맵</button>
+<button class="mtab" role="tab" data-v="ana" aria-selected="false">선수 분석</button>
 </div>
 <div id="v-shot" hidden>
 <section>
@@ -162,6 +182,18 @@ button.nb:hover{background:var(--g);color:#fff}
 <div class="card smstats" id="smStats"></div>
 </div>
 </div>
+</section>
+</div>
+<div id="v-ana" hidden>
+<section>
+<h2>선수 분석</h2>
+<p class="sub">닉네임을 고르면 베스트 라운드 기록을 전체 참가자와 비교해, 스코어를 줄이려면 무엇을 먼저 강화하면 좋을지 보여줍니다</p>
+<div class="anapick">
+<label for="anaFind">닉네임</label>
+<input id="anaFind" type="search" list="anaList" placeholder="닉네임 입력 또는 선택" autocomplete="off">
+<datalist id="anaList"></datalist>
+</div>
+<div id="anaOut"><p class="sub">닉네임을 입력하거나 목록에서 고르세요.</p></div>
 </section>
 </div>
 <div id="v-board">
@@ -454,14 +486,17 @@ document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () 
   document.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', String(x === t)));
   rank(); holes();
 }));
-/* ---------- 화면 탭: 현황판 / 샷맵 ---------- */
+/* ---------- 화면 탭: 현황판 / 샷맵 / 선수 분석 ---------- */
 document.querySelectorAll('.mtab').forEach((t) => t.addEventListener('click', () => {
   document.querySelectorAll('.mtab').forEach((x) => x.setAttribute('aria-selected', String(x === t)));
-  const shot = t.dataset.v === 'shot';
-  document.getElementById('v-board').hidden = shot; document.getElementById('v-shot').hidden = !shot;
-  try { history.replaceState(null, '', shot ? '#shot' : '#'); } catch (e) {}
-  if (shot) SM.open(); else holes();
+  const v = t.dataset.v;
+  ['board', 'shot', 'ana'].forEach((k) => { document.getElementById('v-' + k).hidden = k !== v; });
+  try { history.replaceState(null, '', v === 'board' ? '#' : '#' + v); } catch (e) {}
+  if (v === 'shot') SM.open(); else if (v === 'ana') ANA.open(); else holes();
 }));
+// 샷 기록(data/shots.json)은 샷맵·선수 분석 탭을 처음 열 때 한 번만 받음
+let shotsP = null;
+const getShots = () => shotsP || (shotsP = fetch('data/shots.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).catch((e) => { shotsP = null; throw e; }));
 
 /* ---------- 샷맵 ---------- */
 const SM = (() => {
@@ -620,7 +655,7 @@ const SM = (() => {
   }
   async function open() {
     if (data) { size(); draw(); return; }
-    if (!loading) loading = fetch('data/shots.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    if (!loading) loading = getShots();
     try { data = await loading; } catch (e) { loading = null; $s('smMsg').textContent = '샷 기록을 불러오지 못했습니다. (' + e.message + ')'; return; }
     $s('smHoles').replaceChildren(...Array.from({ length: 18 }, (_, i) => { const b = el('button', '', i + 1); b.dataset.h = i + 1; b.setAttribute('aria-label', (i + 1) + '번 홀'); return b; }));
     $s('smLegend').replaceChildren(...Object.values(CAT).slice(0, 5).map(([col, lab]) => { const s = el('span'), i = el('i'); i.style.background = col; s.append(i, lab); return s; }), el('span', '', '□ 티 · 선 색 = 선수 색(10명 이하)'));
@@ -636,7 +671,118 @@ const SM = (() => {
   new ResizeObserver(() => { if (data) { size(); draw(); } }).observe(cv);
   return { open };
 })();
+/* ---------- 선수 분석 ---------- */
+const ANA = (() => {
+  const out = document.getElementById('anaOut'), inp = document.getElementById('anaFind');
+  const nicks = [...new Set(R.map((r) => r.nick))].sort((a, b) => a.localeCompare(b, 'ko'));
+  let S = null, F = null, cur = null, loading = false;
+  const fin = (a) => a.filter((v) => Number.isFinite(v));
+  const mean = (a) => { a = fin(a); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN; };
+  const med = (a) => { a = fin(a).sort((x, y) => x - y); if (!a.length) return NaN; const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+  const onG = (g) => g === '그린' || /홀인|컨시드|더블파/.test(g);
+  const isPen = (g) => /OB|패널티|페널티|해저드/.test(g);
+
+  // 선수 한 명의 지표 (코스별 베스트 라운드만 사용)
+  function metrics(nick) {
+    const rs = R.filter((r) => r.nick === nick), hs = H.filter((h) => h.nick === nick);
+    const n18 = hs.length / 18 || 1;
+    const byPar = (p) => mean(hs.filter((h) => +h.par === p).map((h) => +h.score));
+    const cnt = (p) => hs.filter((h) => +h.par === p).length / n18;
+    const m = {
+      dist: mean(rs.map((r) => +r.avgD).filter((v) => v > 0)), fw: mean(rs.map((r) => +r.fw)), gir: mean(rs.map((r) => +r.gir)), putt: mean(rs.map((r) => +r.putt)),
+      p3: byPar(3), p4: byPar(4), p5: byPar(5), c3: cnt(3), c4: cnt(4), c5: cnt(5),
+      birdie: hs.filter((h) => +h.score <= -1).length / n18, dbl: hs.filter((h) => +h.score >= 2).length / n18, holes: hs.length,
+    };
+    if (S) {
+      let n = 0, pen = 0, three = 0, missed = 0, scr = 0; const prox = [];
+      for (const r of rs) {
+        const rd = S.rounds[r.course + '|' + nick]; if (!rd) continue;
+        for (const [hn, L] of Object.entries(rd)) {
+          const meta = S.holes[r.course + '|' + hn], h = hs.find((x) => x.course === r.course && +x.hole === +hn);
+          if (!meta || !h) continue;
+          const par = +meta.par, gs = L.slice(1).map((s) => String(s[0]));
+          n++; pen += gs.filter(isPen).length;
+          let putts = 0; gs.forEach((g, i) => { if (i > 0 && gs[i - 1] === '그린') putts++; });
+          if (putts >= 3) three++;
+          const gi = gs.findIndex(onG) + 1, gir = gi > 0 && gi <= par - 2;
+          if (!gir) { missed++; if (+h.score <= 0) scr++; } else if (gs[gi - 1] === '그린' && L[gi + 1]) prox.push(+L[gi + 1][1]);
+        }
+      }
+      if (n) { const k = n / 18; Object.assign(m, { pen: pen / k, three: three / k, scr: missed ? scr / missed * 100 : NaN, missed: missed / k, prox: med(prox) }); }
+    }
+    return m;
+  }
+  // [키, 이름, 표시, 높을수록 좋음, 중앙값까지 올렸을 때 18홀당 줄어드는 타수(대략), 연습 조언]
+  const DEF = [
+    ['dist', '평균 비거리', (v) => Math.round(v) + 'm', true, (v, d) => (d - v) * 0.03, '드라이버 비거리가 짧으면 세컨드샷에 긴 클럽을 잡게 됩니다. 힘보다 스윙 템포와 정타율을 먼저 올리고, 체중 이동을 점검해 보세요.'],
+    ['fw', '페어웨이 안착률', (v) => v.toFixed(0) + '%', true, (v, d) => (d - v) / 100 * 14 * 0.25, '티샷이 러프·벙커로 가면 다음 샷이 어려워집니다. 거리를 조금 줄이더라도 페어웨이 넓은 쪽을 겨냥하고, 좁은 홀은 우드·유틸 티샷도 고려해 보세요.'],
+    ['gir', 'GIR (정규 타수 온그린)', (v) => v.toFixed(0) + '%', true, (v, d) => (d - v) / 100 * 18 * 0.5, '그린을 놓치면 보기 위험이 커집니다. 핀보다 그린 중앙을 노리고, 클럽별 실제 캐리 거리를 정리해 한 클럽 여유 있게 잡는 연습이 효과적입니다.'],
+    ['prox', '온그린 때 첫 퍼트 거리', (v) => v.toFixed(1) + 'm', false, (v, d, m) => (v - d) * 0.04 * (m.gir / 100 * 18), '그린에는 올리지만 홀에서 멀리 붙는 편입니다. 100m 안쪽 웨지 거리감(10m 단위)을 맞추는 연습으로 버디 기회를 늘려 보세요.'],
+    ['putt', '홀당 퍼트 수', (v) => v.toFixed(2), false, (v, d) => (v - d) * 18, '퍼트 수가 많습니다. 그린 경사를 읽는 루틴을 정하고, 1.5~3m 짧은 퍼트 성공률을 높이는 연습이 가장 빠르게 타수를 줄입니다.'],
+    ['three', '3퍼트 (18홀당)', (v) => v.toFixed(1) + '회', false, (v, d) => (v - d) * 1, '3퍼트가 잦습니다. 10m 이상 롱퍼트는 넣기보다 1.5m(컨시드 거리) 안에 붙이는 거리감 연습을 해 보세요.'],
+    ['scr', '리커버리율 (그린 놓친 홀 파 이상)', (v) => v.toFixed(0) + '%', true, (v, d, m) => (d - v) / 100 * (m.missed || 0), '그린을 놓친 뒤 파로 막는 비율이 낮습니다. 그린 주변 어프로치(굴리기·띄우기)와 벙커 탈출을 연습하면 보기를 파로 바꿀 수 있습니다.'],
+    ['pen', 'OB·페널티 (18홀당)', (v) => v.toFixed(1) + '회', false, (v, d) => (v - d) * 1, 'OB·해저드로 잃는 타수가 많습니다. 위험 지역이 있는 홀은 반대쪽을 겨냥하고, 무리한 공략 대신 안전한 레이업을 선택해 보세요.'],
+    ['p3', '파3 평균', (v) => sg(+v.toFixed(2)), false, (v, d, m) => (v - d) * m.c3, '파3 성적이 약합니다. 티샷 한 번으로 그린에 올려야 하니 150~180m 아이언·유틸 정확도를 집중 연습해 보세요.'],
+    ['p4', '파4 평균', (v) => sg(+v.toFixed(2)), false, (v, d, m) => (v - d) * m.c4, '파4에서 타수를 잃습니다. 티샷을 페어웨이에 두고 두 번째 샷을 그린 중앙에 올리는 기본 공략에 집중해 보세요.'],
+    ['p5', '파5 평균', (v) => sg(+v.toFixed(2)), false, (v, d, m) => (v - d) * m.c5, '파5는 버디를 노릴 홀입니다. 무리한 투온보다 세 번째 샷을 자신 있는 웨지 거리로 남기는 전략을 써 보세요.'],
+    ['dbl', '더블보기 이상 (18홀당)', (v) => v.toFixed(1) + '회', false, (v, d) => (v - d) * 0.6, '큰 실수 홀이 많습니다. 한 번 실수한 뒤 무리하게 만회하려 하지 말고 보기로 막는 안전한 선택을 해 보세요.'],
+    ['birdie', '버디 (18홀당)', (v) => v.toFixed(1) + '개', true, (v, d) => (d - v) * 0.8, '버디 기회를 살리지 못하고 있습니다. 어프로치를 홀 가까이 붙이고 3~5m 중거리 퍼트 성공률을 높여 보세요.'],
+  ];
+  function field() {
+    F = {}; for (const n of nicks) F[n] = metrics(n);
+    F._med = {}; for (const [k] of DEF) F._med[k] = med(nicks.map((n) => F[n][k]));
+  }
+  // 이 선수보다 못한 참가자 비율(%)
+  const pctOf = (k, hb, v) => { const a = fin(nicks.map((n) => F[n][k])); if (a.length < 2 || !Number.isFinite(v)) return NaN; const worse = a.filter((x) => (hb ? x < v : x > v)).length, eq = a.filter((x) => x === v).length; return (worse + (eq - 1) / 2) / (a.length - 1) * 100; };
+  const top = (p) => (p >= 50 ? '상위 ' + Math.max(1, Math.round(100 - p)) : '하위 ' + Math.max(1, Math.round(p))) + '%';
+
+  function render(nick) {
+    cur = nick; if (!F) field();
+    try { history.replaceState(null, '', '#ana=' + encodeURIComponent(nick)); } catch (e) {}
+    const m = F[nick], md = F._med, rs = R.filter((r) => r.nick === nick).sort((a, b) => a.course.localeCompare(b.course)), tot = TOT.find((x) => x.nick === nick);
+    const rows = DEF.map(([k, lab, fmt, hb, imp, tip]) => { const v = m[k], d = md[k]; return { lab, fmt, tip, v, d, ok: Number.isFinite(v) && Number.isFinite(d), pct: pctOf(k, hb, v), gain: Number.isFinite(v) && Number.isFinite(d) ? imp(v, d, m) : NaN }; }).filter((r) => r.ok && Number.isFinite(r.pct));
+    const weak = rows.filter((r) => r.gain > 0.15).sort((a, b) => b.gain - a.gain).slice(0, 3);
+    const strong = rows.filter((r) => r.pct >= 65).sort((a, b) => b.pct - a.pct).slice(0, 3);
+    const nodes = [];
+    const hd = el('div', 'anahead'); hd.append(el('h3', '', nick), el('span', 'sub', `베스트 라운드 ${rs.length}개 코스 · ${m.holes}개 홀 기준`)); nodes.push(hd);
+    const chips = el('div', 'anachips');
+    rs.forEach((r) => chips.append(el('span', '', `${r.course}코스 ${r.rank}위 · 최종 ${sg(r.final)}`)));
+    chips.append(el('span', '', tot ? `합산 ${tot.tie > 1 ? '공동 ' : ''}${tot.rank}위 · ${sg(tot.final)}` : '합산 순위: 세 코스를 다 친 뒤 집계'));
+    nodes.push(chips, el('div', 'anah', '먼저 강화할 점'));
+    if (weak.length) {
+      const g = el('div', 'focus');
+      weak.forEach((w, i) => { const c = el('div', 'card'), num = el('div', 'num'); num.append('내 기록 ', el('b', '', w.fmt(w.v)), ` · 참가자 중앙값 ${w.fmt(w.d)} · ${top(w.pct)}`);
+        c.append(el('h4', '', `${i + 1}. ${w.lab}`), num, el('span', 'gain', `중앙값 수준이면 18홀당 약 ${w.gain.toFixed(1)}타 절약`), el('p', '', w.tip)); g.append(c); });
+      nodes.push(g);
+    } else nodes.push(el('p', 'sub', '모든 지표가 참가자 중앙값 이상입니다. 지금의 강점을 유지하는 것이 좋습니다.'));
+    if (strong.length) {
+      nodes.push(el('div', 'anah', '강점'));
+      const g = el('div', 'focus good');
+      strong.forEach((s) => { const c = el('div', 'card'), num = el('div', 'num'); num.append('내 기록 ', el('b', '', s.fmt(s.v)), ` · 참가자 중앙값 ${s.fmt(s.d)}`); c.append(el('h4', '', `${s.lab} · ${top(s.pct)}`), num); g.append(c); });
+      nodes.push(g);
+    }
+    nodes.push(el('div', 'anah', '전체 지표'));
+    const tb = el('table'), th = el('tr'); ['지표', '내 기록', '참가자 중앙값', '위치', '참가자 대비'].forEach((t, i) => th.append(el('th', i ? '' : 'l', t)));
+    const thead = el('thead'); thead.append(th); const tbody = el('tbody');
+    rows.forEach((r) => { const tr = el('tr'), bar = el('div', 'pbar'), fill = el('i'), bt = el('td');
+      fill.style.width = Math.max(3, r.pct).toFixed(0) + '%'; fill.style.background = r.pct >= 50 ? 'var(--g)' : 'var(--r)'; bar.append(fill); bt.append(bar); bt.style.width = '28%';
+      tr.append(el('td', 'l', r.lab), el('td', 'fin', r.fmt(r.v)), el('td', '', r.fmt(r.d)), el('td', '', top(r.pct)), bt); tbody.append(tr); });
+    tb.append(thead, tbody); const card = el('div', 'card scroll'); card.append(tb); nodes.push(card);
+    nodes.push(el('p', 'note', (S ? '' : '샷 기록을 불러오는 중이라 첫 퍼트 거리·3퍼트·리커버리율·OB 지표는 아직 빠져 있습니다. ') + `비교 대상은 참가자 ${nicks.length}명의 코스별 베스트 라운드입니다. '약 n타'는 그 지표 하나만 참가자 중앙값 수준이 됐을 때의 대략적인 추정이며, 지표끼리 겹치므로 더하면 안 됩니다. 막대가 길수록(초록) 참가자 중 앞쪽이고, 가운데 점선이 중앙값입니다.`));
+    out.replaceChildren(...nodes);
+  }
+  function pick() { const v = inp.value.trim(); if (nicks.includes(v) && v !== cur) render(v); }
+  inp.addEventListener('change', pick); inp.addEventListener('input', pick);
+  async function open() {
+    const dl = document.getElementById('anaList'); if (!dl.children.length) dl.replaceChildren(...nicks.map((n) => { const o = el('option'); o.value = n; return o; }));
+    const hm = /#ana=(.+)$/.exec(location.hash); if (hm && !cur) { const n = decodeURIComponent(hm[1]); if (nicks.includes(n)) { inp.value = n; render(n); } }
+    else if (cur) try { history.replaceState(null, '', '#ana=' + encodeURIComponent(cur)); } catch (e) {}
+    if (!S && !loading) { loading = true; try { S = await getShots(); F = null; if (cur) render(cur); } catch (e) {} loading = false; }
+  }
+  return { open };
+})();
 if (location.hash === '#shot') document.querySelector('.mtab[data-v=shot]').click();
+else if (location.hash.startsWith('#ana')) { const h = location.hash; document.querySelector('.mtab[data-v=ana]').click(); try { history.replaceState(null, '', h); } catch (e) {} ANA.open(); }
 
 rank(); holes();
 const ro = new ResizeObserver(() => holes());
