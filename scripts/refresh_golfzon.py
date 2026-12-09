@@ -83,6 +83,15 @@ for c, ts in TS.items():
         if isinstance(x, dict) and 'holeNo' in x:
             rec.append({'type': '홀인원', 'course': c, 'where': f"{x['holeNo']}번 홀", 'rank': 1, 'nick': x['userNickname'], 'value': x['holeNo'], 'unit': '번 홀', 'date': x['holeinoneDate'][:16].replace('T', ' ')})
 
+# ---------- 공식 합산 랭킹 (세 코스를 모두 친 선수만 집계됨) ----------
+total = []
+for x in get(f'rank/stroke/total/{TR}?page=1&rows=500&orderType=1&gender=&trCode={TR}')['data'] or []:
+    sc3 = [int(v) for v in str(x.get('scores') or '').split(',') if v.strip().lstrip('-').isdigit()]
+    rev = x['gradeRevision'] + x['systemRevision'] + x['genderRevision']
+    rr = x.get('roundCountRevision') or 0
+    total.append({'rank': x['rank'], 'tie': x.get('tieCount') or 1, 'nick': x['userNickname'], 'rounds': x['roundCount'],
+                  'scores': sc3, 'raw': x['score'], 'rev': rev, 'rrev': rr, 'final': x['score'] + rev + rr})
+
 # ---------- 샷 기록 (샷맵용) ----------
 # 끝난 라운드(pgCode)의 샷 기록은 바뀌지 않으므로 라운드 단위로 캐시. 아이디는 조회에만 쓰고 저장하지 않음
 SL = 'https://lobby.golfzon.com/v1/dotcom/scorecard/score/target/'
@@ -142,7 +151,7 @@ ev = [{'name': summ['wtmName'].strip(), 'start': summ['wtmTimeStart'][:10], 'end
        'wtm_code': WTM, 'updated': now.strftime('%Y-%m-%d %H:%M')}]
 if not rows:
     raise SystemExit('no ranking rows returned; not writing files')
-for n, d in [('event', ev), ('rounds', rows), ('holes', holes), ('records', rec), ('nasmo', nasmo), ('nasmo_cache', ncache), ('shots', shots), ('shots_cache', scache)]:
+for n, d in [('event', ev), ('rounds', rows), ('holes', holes), ('records', rec), ('nasmo', nasmo), ('nasmo_cache', ncache), ('total', total), ('shots', shots), ('shots_cache', scache)]:
     with open(os.path.join(OUT, n + '.json'), 'w', encoding='utf-8') as f:
         json.dump(d, f, ensure_ascii=False)
 print('OK', now.isoformat(timespec='minutes'), 'rounds', len(rows), 'holes', len(holes), 'records', len(rec), 'nasmo', sum(len(v) for v in nasmo.values()), 'event_rounds', summ['roundCount'])

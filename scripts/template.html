@@ -176,9 +176,9 @@ button.nb:hover{background:var(--g);color:#fff}
 <div class="card scroll"><table><thead><tr><th>순위</th><th class="l">닉네임</th><th>라운드</th><th>타수</th><th>원스코어</th><th>보정</th><th>최종</th><th>평균비거리</th><th>GIR</th><th>퍼트</th><th>버디</th><th>나스모</th></tr></thead><tbody id="rankBody"></tbody></table></div>
 </section>
 <section id="combined">
-<h2>합산 예상 순위</h2>
-<p class="sub">공식 합산 랭킹은 세 코스를 모두 쳐야 집계됩니다. 아래는 코스별 최종 성적에 다라운드 보정(세 코스 합계 10R −1 · 20R −2 · 30R 이상 −5)을 더한 참고용 값이며, 친 코스가 많은 순으로 정렬했습니다.</p>
-<div class="card scroll"><table><thead><tr><th>#</th><th class="l">닉네임</th><th>A</th><th>B</th><th>C</th><th>코스 수</th><th>라운드</th><th>다라운드</th><th>합계</th></tr></thead><tbody id="combBody"></tbody></table></div>
+<h2>합산 순위</h2>
+<p class="sub">골프존 대회 페이지의 공식 합산 랭킹 그대로입니다 · 세 코스를 모두 친 선수만 집계 · 최종 = 원스코어 합 + 보정치(등급·시스템·성별) + 다라운드 보정</p>
+<div class="card scroll"><table><thead><tr><th>순위</th><th class="l">닉네임</th><th>라운드</th><th>A</th><th>B</th><th>C</th><th>원스코어 합</th><th>보정치</th><th>다라운드</th><th>최종</th></tr></thead><tbody id="combBody"></tbody></table></div>
 </section>
 <section id="holesec">
 <h2>홀별 난이도</h2>
@@ -212,19 +212,20 @@ const cls = (v) => (v === null ? '' : +v < 0 ? 'neg' : +v > 0 ? 'pos' : '');
 const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt !== undefined) e.textContent = txt; return e; };
 let course = 'A', open = null;
 
-const m = new Map();
-for (const r of R) { const p = m.get(r.nick) || { nick: r.nick, A: null, B: null, C: null, rounds: 0 }; p[r.course] = +r.final; p.rounds += +r.rounds; m.set(r.nick, p); }
-// 다라운드 보정: 세 코스 라운드 합계 10R -1 · 20R -2 · 30R 이상 -5
-const multiBonus = (n) => (n >= 30 ? -5 : n >= 20 ? -2 : n >= 10 ? -1 : 0);
-const comb = [...m.values()].map((p) => { const v = ['A', 'B', 'C'].map((c) => p[c]).filter((x) => x !== null), bonus = multiBonus(p.rounds); return { ...p, played: v.length, bonus, total: v.reduce((a, b) => a + b, 0) + bonus }; })
-  .sort((a, b) => b.played - a.played || a.total - b.total);
+// 합산 순위: 골프존 공식 합산 랭킹 (계산하지 않고 그대로 사용)
+const TOT = (D.total || []).slice().sort((a, b) => a.rank - b.rank);
+const comb = TOT.map((x) => ({ ...x, total: +x.final, played: 3 }));
+const rk = (p) => (p.tie > 1 ? 'T' : '') + p.rank;
 const best = [...R].sort((a, b) => a.raw - b.raw)[0];
-const full = comb.filter((p) => p.played === 3).length;
+const full = comb.length;
 
 const lede = document.getElementById('lede'); lede.textContent = '';
 const b = (t) => el('b', '', t);
 if (comb.length) {
-  lede.append(full ? `세 코스를 모두 친 선수는 ${full}명입니다. ` : '아직 세 코스를 모두 친 선수는 없습니다. ', '코스별 최종 성적과 다라운드 보정을 더하면 ', b(comb[0].nick), '이 ', b(sg(comb[0].total)), `(${comb[0].played}개 코스)로 앞서 있습니다.`);
+  const lead = comb.filter((p) => +p.rank === +comb[0].rank);
+  lede.append(`세 코스를 모두 친 선수는 ${full}명입니다. 공식 합산 랭킹 `, lead.length > 1 ? '공동 1위는 ' : '1위는 ');
+  lead.forEach((p, i) => lede.append(i ? ', ' : '', b(p.nick)));
+  lede.append(`(${sg(comb[0].total)})입니다.`);
 }
 /* 직전 갱신 대비 변동 요약 (가장 최근 변동 1건) */
 const CH = D.changes || [], last = CH[CH.length - 1];
@@ -237,7 +238,7 @@ const CH = D.changes || [], last = CH[CH.length - 1];
   const h = el('h3', '', '합산 톱5'); h.append(el('small', '', fresh ? `${md(mv.since)} → ${md(mv.at)} 갱신 사이 순위 변동` : `기준 ${md(ev.updated)}`)); box.append(h);
   const row = el('div', 'row'), ul = el('ul');
   top.forEach((p, i) => {
-    const li = el('li', '', `${i + 1}위 ${p.nick} ${sg(p.total)} `);
+    const li = el('li', '', `${p.tie > 1 ? '공동 ' : ''}${p.rank}위 ${p.nick} ${sg(p.total)} `);
     const m = fresh ? mv.moves[i] : null;
     if (m) {
       if (m.from === null) li.append(el('span', 'nw', '신규'));
@@ -317,12 +318,12 @@ function rank() {
   tb.replaceChildren(...out);
 }
 
-document.getElementById('combBody').replaceChildren(...comb.map((p, i) => {
-  const tr = el('tr');
-  [[i + 1], [p.nick, 'l'], [p.A === null ? '–' : sg(p.A), cls(p.A)], [p.B === null ? '–' : sg(p.B), cls(p.B)], [p.C === null ? '–' : sg(p.C), cls(p.C)], [p.played], [p.rounds], [p.bonus ? sg(p.bonus) : '–', cls(p.bonus)], [sg(p.total), 'fin ' + cls(p.total)]]
+document.getElementById('combBody').replaceChildren(...(comb.length ? comb.map((p) => {
+  const tr = el('tr', +p.rank === 1 ? 'rk1' : ''), sc = p.scores || [];
+  [[rk(p)], [p.nick, 'l'], [p.rounds], ...[0, 1, 2].map((k) => (sc[k] === undefined ? ['–'] : [sg(sc[k]), cls(sc[k])])), [sg(p.raw), cls(p.raw)], [sg(p.rev)], [p.rrev ? sg(p.rrev) : '–', cls(p.rrev)], [sg(p.final), 'fin ' + cls(p.final)]]
     .forEach(([t, c]) => tr.append(el('td', c, t)));
   return tr;
-}));
+}) : [(() => { const tr = el('tr'), td = el('td', 'l', '아직 세 코스를 모두 친 선수가 없습니다.'); td.colSpan = 10; tr.append(td); return tr; })()]));
 
 
 

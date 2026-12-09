@@ -12,19 +12,9 @@ def load(n, default=None):
         return default
 
 
-def combined(rounds):
-    # 페이지의 합산 예상 순위와 같은 규칙: 친 코스 수 많은 순, 같으면 합계 낮은 순
-    # 다라운드 보정: 세 코스 라운드 합계 10R -1 · 20R -2 · 30R 이상 -5
-    m, n = {}, {}
-    for r in rounds:
-        m.setdefault(r['nick'], {})[r['course']] = r['final']
-        n[r['nick']] = n.get(r['nick'], 0) + int(r['rounds'])
-    bonus = lambda k: -5 if n[k] >= 30 else -2 if n[k] >= 20 else -1 if n[k] >= 10 else 0
-    rows = [{'nick': k, 'played': len(v), 'total': sum(v.values()) + bonus(k)} for k, v in m.items()]
-    rows.sort(key=lambda p: (-p['played'], p['total']))
-    for i, p in enumerate(rows):
-        p['rank'] = i + 1
-    return rows
+def combined(total):
+    # 골프존 공식 합산 랭킹 그대로 (세 코스를 모두 친 선수만, 보정치·다라운드 보정 포함)
+    return [{'nick': x['nick'], 'rank': x['rank'], 'total': x['final'], 'played': 3} for x in sorted(total or [], key=lambda x: x['rank'])]
 
 
 def nearest(records):
@@ -33,20 +23,20 @@ def nearest(records):
 
 
 # 갱신 전 데이터(직전 갱신 결과)를 먼저 읽어 둔다
-old_rounds, old_event, old_records = load('rounds'), load('event'), load('records')
+old_total, old_event, old_records = load('total'), load('event'), load('records')
 
 r = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'scripts', 'refresh_golfzon.py'), DATA], capture_output=True, text=True, encoding='utf-8')
 print(r.stdout.strip()); print(r.stderr.strip(), file=sys.stderr)
 if r.returncode != 0 or not r.stdout.startswith('OK'):
     sys.exit('refresh failed; index.html not changed')
 
-d = {n: load(n) for n in ['event', 'rounds', 'holes', 'records', 'nasmo']}
+d = {n: load(n) for n in ['event', 'rounds', 'holes', 'records', 'nasmo', 'total']}
 
 # 직전 갱신 대비 변동(합산 톱5 순위, 코스별 니어리스트 1위) 기록
 changes = load('changes', [])
 ev = {'at': d['event'][0]['updated'], 'since': (old_event or [{}])[0].get('updated', ''), 'moves': [], 'out': [], 'near': []}
-if old_rounds:
-    before, after = combined(old_rounds), combined(d['rounds'])
+if old_total is not None:
+    before, after = combined(old_total), combined(d['total'])
     if [p['nick'] for p in before[:TOP]] != [p['nick'] for p in after[:TOP]]:
         ob = {p['nick']: p['rank'] for p in before}
         na = {p['nick']: p['rank'] for p in after}
