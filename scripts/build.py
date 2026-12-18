@@ -54,9 +54,22 @@ if old_records is not None:
     seen = {hk(x) for x in old_records if x['type'] == '홀인원'}
     ev['hio'] = [{'course': x['course'], 'nick': x['nick'], 'where': x['where'], 'date': x['date']}
                  for x in d['records'] if x['type'] == '홀인원' and hk(x) not in seen]
-if ev['moves'] or ev['near'] or ev.get('hio'):
+# 등급 이력: 선수별 (라운드 날짜, 그 라운드 당시 등급)을 누적. 최신 등급이 바뀌면 변동으로 기록
+grades = load('grades', {})
+latest = lambda L: sorted(L)[-1][1] if L else None
+before_g = {k: latest(v) for k, v in grades.items()}
+for row in d['rounds']:
+    if row.get('grade') and row.get('date'):
+        L = grades.setdefault(row['nick'], [])
+        if [row['date'], row['grade']] not in L:
+            L.append([row['date'], row['grade']]); L.sort()
+ev['grade'] = [{'nick': k, 'from': before_g[k], 'to': latest(v), 'date': sorted(v)[-1][0]}
+               for k, v in sorted(grades.items()) if before_g.get(k) and latest(v) != before_g[k]]
+json.dump(grades, open(os.path.join(DATA, 'grades.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+d['grades'] = grades
+if ev['moves'] or ev['near'] or ev.get('hio') or ev['grade']:
     changes = (changes + [ev])[-20:]
-    print('changes: top%d %s, nearest %d, holeinone %d' % (TOP, 'yes' if ev['moves'] else 'no', len(ev['near']), len(ev.get('hio', []))))
+    print('changes: top%d %s, nearest %d, holeinone %d, grade %d' % (TOP, 'yes' if ev['moves'] else 'no', len(ev['near']), len(ev.get('hio', [])), len(ev['grade'])))
 json.dump(changes, open(os.path.join(DATA, 'changes.json'), 'w', encoding='utf-8'), ensure_ascii=False)
 d['changes'] = changes
 

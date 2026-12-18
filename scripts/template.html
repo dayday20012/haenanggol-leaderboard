@@ -205,7 +205,7 @@ button.nb:hover{background:var(--g);color:#fff}
 <button class="tab" role="tab" data-c="B" aria-selected="false">B 로드힐스 힐스/로드</button>
 <button class="tab" role="tab" data-c="C" aria-selected="false">C 마이다스밸리 청평</button>
 </div>
-<div class="card scroll"><table><thead><tr><th>순위</th><th class="l">닉네임</th><th>라운드</th><th>타수</th><th>원스코어</th><th>보정</th><th>최종</th><th>평균비거리</th><th>GIR</th><th>퍼트</th><th>버디</th><th>나스모</th></tr></thead><tbody id="rankBody"></tbody></table></div>
+<div class="card scroll"><table><thead><tr><th>순위</th><th class="l">닉네임</th><th class="l">등급</th><th>라운드</th><th>타수</th><th>원스코어</th><th>보정</th><th>최종</th><th>평균비거리</th><th>GIR</th><th>퍼트</th><th>버디</th><th>나스모</th></tr></thead><tbody id="rankBody"></tbody></table></div>
 </section>
 <section id="combined">
 <h2>합산 순위</h2>
@@ -216,6 +216,12 @@ button.nb:hover{background:var(--g);color:#fff}
 <h2>홀별 난이도</h2>
 <p class="sub">위에서 고른 코스의 홀별 평균 타수 − 파 · 초록은 쉬운 홀, 빨강은 어려운 홀</p>
 <div class="card"><div class="fig" id="holeFig"></div></div>
+</section>
+<section id="gradesec">
+<h2>등급 변화</h2>
+<p class="sub">대회 기간 중 골프존 등급이 바뀐 선수 · 각 라운드를 칠 때의 등급 기준(코스별 베스트 라운드에 기록된 등급)</p>
+<div class="card scroll"><table><thead><tr><th class="l">닉네임</th><th class="l">처음</th><th class="l">현재</th><th>변화</th><th>바뀐 날</th><th class="l">이력</th></tr></thead><tbody id="gradeBody"></tbody></table></div>
+<p class="note" id="gradeNote"></p>
 </section>
 <section id="records">
 <h2>기록</h2>
@@ -242,6 +248,11 @@ const ev = D.event[0], R = D.rounds, H = D.holes, REC = D.records, NM = D.nasmo 
 const sg = (v) => { v = +v; return v > 0 ? '+' + v : String(v); };
 const cls = (v) => (v === null ? '' : +v < 0 ? 'neg' : +v > 0 ? 'pos' : '');
 const el = (t, c, txt) => { const e = document.createElement(t); if (c) e.className = c; if (txt !== undefined) e.textContent = txt; return e; };
+// 골프존 등급 코드: [R활동/D휴면][동물 2자][단계 1~3]. 동물 순서(높은 쪽부터) 독수리 > 매 > 까마귀 > 까치, 단계는 1이 높음
+const GA = { EA: ['독수리', 3], FA: ['매', 2], CR: ['까마귀', 1], MA: ['까치', 0] }, GL = { 1: '골드', 2: '실버', 3: '브론즈' };
+const gName = (g) => { const a = g && GA[g.slice(1, 3)]; return a ? `${a[0]} ${GL[g[3]] || g[3]}${g[0] === 'D' ? ' (휴면)' : ''}` : (g || '–'); };
+const gLv = (g) => { const a = g && GA[g.slice(1, 3)]; return a && GL[g[3]] ? a[1] * 3 + (3 - +g[3]) : null; };
+const GH = D.grades || {};
 let course = 'A', open = null;
 
 // 합산 순위: 골프존 공식 합산 랭킹 (계산하지 않고 그대로 사용)
@@ -282,12 +293,19 @@ const CH = D.changes || [], last = CH[CH.length - 1];
   if (fresh) mv.out.forEach((o) => { const li = el('li', '', `${o.nick} `); li.append(el('span', 'dn', `톱5 밖으로${o.to ? ' (' + o.to + '위)' : ''}`)); ul.append(li); });
   row.append(ul); box.append(row);
   // 홀인원·니어리스트는 가장 최근 갱신에서 바뀐 것이 있을 때만
-  if (last && ((last.hio || []).length || last.near.length)) {
+  if (last && ((last.hio || []).length || last.near.length || (last.grade || []).length)) {
     const h2 = el('h3', '', '변동 소식'); h2.style.marginTop = '12px'; h2.append(el('small', '', `${md(last.since)} → ${md(last.at)} 갱신 사이`)); box.append(h2);
     if ((last.hio || []).length) {
       const r2 = el('div', 'row'), u2 = el('ul');
       r2.append(el('span', '', '홀인원'));
       last.hio.forEach((x) => { const li = el('li'); li.append(el('span', 'nw', `⛳ ${x.nick}`), ` ${x.course}코스 ${x.where} · ${md(x.date.slice(0, 10))} ${x.date.slice(11)}`); u2.append(li); });
+      r2.append(u2); box.append(r2);
+    }
+    if ((last.grade || []).length) {
+      const r2 = el('div', 'row'), u2 = el('ul');
+      r2.append(el('span', '', '등급 변화'));
+      last.grade.forEach((x) => { const a = gLv(x.from), b2 = gLv(x.to), li = el('li', '', `${x.nick} ${gName(x.from)} → ${gName(x.to)} `);
+        if (a !== null && b2 !== null && a !== b2) li.append(el('span', b2 > a ? 'up' : 'dn', b2 > a ? '▲승급' : '▼강등')); u2.append(li); });
       r2.append(u2); box.append(r2);
     }
     if (last.near.length) {
@@ -318,7 +336,7 @@ function rank() {
   const out = [];
   for (const r of rows) {
     const tr = el('tr', 'pr' + (+r.rank === 1 ? ' rk1' : ''));
-    [[r.rank], [r.nick, 'l'], [r.rounds], [r.strokes], [sg(r.raw), cls(r.raw)], [sg(r.rev)], [sg(r.final), 'fin ' + cls(r.final)], [Math.round(r.avgD) + 'm'], [(+r.gir).toFixed(1) + '%'], [(+r.putt).toFixed(1)], [r.birdie]]
+    [[r.rank], [r.nick, 'l'], [gName(r.grade), 'l'], [r.rounds], [r.strokes], [sg(r.raw), cls(r.raw)], [sg(r.rev)], [sg(r.final), 'fin ' + cls(r.final)], [Math.round(r.avgD) + 'm'], [(+r.gir).toFixed(1) + '%'], [(+r.putt).toFixed(1)], [r.birdie]]
       .forEach(([t, c]) => tr.append(el('td', c, t)));
     const k = r.course + '|' + r.nick;
     const cl = NM[k] || [], nt = el('td');
@@ -336,7 +354,7 @@ function rank() {
     tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') tog(); });
     out.push(tr);
     if (open === k) {
-      const dr = el('tr', 'det'), td = el('td'); td.colSpan = 12;
+      const dr = el('tr', 'det'), td = el('td'); td.colSpan = 13;
       const info = el('div', 'sub', `${r.date} · 최대비거리 ${Math.round(r.maxD)}m · 페어웨이 ${(+r.fw).toFixed(1)}% · 이글 ${r.eagle} · 보기 이상 ${r.bogey} · 멀리건 ${r.mull} · 파 ${r.par}`);
       const g = el('div', 'holes');
       const hs = H.filter((x) => x.course === r.course && x.nick === r.nick).sort((a, b) => a.hole - b.hole);
@@ -346,7 +364,7 @@ function rank() {
       const sc = el('div', 'scroll'); sc.append(g); td.append(info, sc); dr.append(td); out.push(dr);
     }
   }
-  if (!rows.length) { const tr = el('tr'), td = el('td', 'l', '아직 이 코스 기록이 없습니다.'); td.colSpan = 12; tr.append(td); out.push(tr); }
+  if (!rows.length) { const tr = el('tr'), td = el('td', 'l', '아직 이 코스 기록이 없습니다.'); td.colSpan = 13; tr.append(td); out.push(tr); }
   tb.replaceChildren(...out);
 }
 
@@ -383,6 +401,24 @@ function holes() {
   });
 }
 
+/* 등급 변화 표 */
+{
+  const rows = Object.entries(GH).map(([nick, L]) => {
+    const seq = []; L.forEach(([dt, g]) => { if (!seq.length || seq[seq.length - 1].g !== g) seq.push({ dt, g }); });
+    const a = gLv(seq[0].g), z = gLv(seq[seq.length - 1].g);
+    return { nick, seq, d: a !== null && z !== null ? z - a : 0 };
+  }).filter((x) => x.seq.length > 1).sort((x, y) => y.seq[y.seq.length - 1].dt.localeCompare(x.seq[x.seq.length - 1].dt));
+  const tb = document.getElementById('gradeBody');
+  tb.replaceChildren(...(rows.length ? rows.map((x) => {
+    const tr = el('tr'), f = x.seq[0], l = x.seq[x.seq.length - 1];
+    const ch = el('td', x.d > 0 ? 'neg' : x.d < 0 ? 'pos' : '', x.d > 0 ? `▲ ${x.d}단계` : x.d < 0 ? `▼ ${-x.d}단계` : '변동 후 복귀');
+    tr.append(el('td', 'l', x.nick), el('td', 'l', gName(f.g)), el('td', 'l fin', gName(l.g)), ch, el('td', '', l.dt.slice(5, 10).replace('-', '.')),
+      el('td', 'l', x.seq.map((s) => `${s.dt.slice(5, 10).replace('-', '.')} ${gName(s.g)}`).join(' → ')));
+    return tr;
+  }) : [(() => { const tr = el('tr'), td = el('td', 'l', '아직 등급이 바뀐 선수가 없습니다.'); td.colSpan = 6; tr.append(td); return tr; })()]));
+  const up = rows.filter((x) => x.d > 0).length, dn = rows.filter((x) => x.d < 0).length;
+  document.getElementById('gradeNote').textContent = `승급 ${up}명 · 강등 ${dn}명 · 기록된 선수 ${Object.keys(GH).length}명. 골프존은 베스트 라운드만 공개하므로, 베스트가 아닌 라운드 사이의 등급 변화는 잡히지 않을 수 있습니다. 단계는 독수리 > 매 > 까마귀 > 까치, 각 골드 > 실버 > 브론즈 순입니다.`;
+}
 const recs = document.getElementById('recs');
 [['홀인원', '홀인원'], ['다버디', '한 라운드 최다 버디'], ['롱기스트', '롱기스트 (코스별 지정 홀)'], ['니어리스트', '니어리스트 (코스별 지정 홀)']].forEach(([t, title]) => {
   const card = el('div', 'card'); card.append(el('h3', '', title));
@@ -748,6 +784,8 @@ const ANA = (() => {
     const chips = el('div', 'anachips');
     rs.forEach((r) => chips.append(el('span', '', `${r.course}코스 ${r.rank}위 · 최종 ${sg(r.final)}`)));
     chips.append(el('span', '', tot ? `합산 ${tot.tie > 1 ? '공동 ' : ''}${tot.rank}위 · ${sg(tot.final)}` : '합산 순위: 세 코스를 다 친 뒤 집계'));
+    { const seq = []; (GH[nick] || []).forEach(([dt, g]) => { if (!seq.length || seq[seq.length - 1].g !== g) seq.push({ dt, g }); });
+      if (seq.length) chips.append(el('span', '', '등급 ' + seq.map((s, i) => (i ? s.dt.slice(5, 10).replace('-', '.') + ' ' : '') + gName(s.g)).join(' → '))); }
     nodes.push(chips, el('div', 'anah', '먼저 강화할 점'));
     if (weak.length) {
       const g = el('div', 'focus');
